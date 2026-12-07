@@ -1,0 +1,20 @@
+NeurIPS 2026 papers metadata repository
+=======================================
+
+This repository contains METADATA ONLY (titles, author names and affiliations,
+abstracts, links, session information) collected from the public neurips.cc
+website. No paper PDFs are included.
+
+The papers, abstracts and all associated content belong to their respective
+authors and/or the Neural Information Processing Systems Foundation. Metadata is
+reproduced here for discovery and reference purposes; follow the links to
+OpenReview / neurips.cc for the papers themselves, and respect the licences
+stated there.
+
+The scripts in scripts/ are released under the MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+these scripts, to deal in them without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies, subject to inclusion of this notice. THE SCRIPTS ARE PROVIDED "AS
+IS", WITHOUT WARRANTY OF ANY KIND.
