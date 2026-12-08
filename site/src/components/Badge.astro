@@ -1,0 +1,7 @@
+---
+interface Props { kind?: 'type' | 'track' | 'plain'; value: string; label?: string; }
+const { kind = 'type', value, label } = Astro.props;
+const cls = kind === 'type' ? (value ? `t-${value.toLowerCase()}` : 't-none')
+  : kind === 'track' ? 'track' : '';
+---
+{value ? <span class:list={['badge', cls]}>{label || value}</span> : null}

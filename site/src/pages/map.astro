@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import { stats } from '../lib/data';
+---
+<Base title="Map" description="A zoomable map of all NeurIPS 2026 papers, coloured by theme, presentation type, track, institution type or hub.">
+  <div class="spread">
+    <div>
+      <h1 style="margin-bottom:.2rem">Map of the conference</h1>
+      <p class="small muted" style="margin:0">Every paper positioned by abstract similarity. Hover for the one-liner, click for details; zoom for topic labels.</p>
+    </div>
+    <span class="small muted" id="shown"></span>
+  </div>
+
+  <form class="panel panel-pad" style="margin-top:1rem" onsubmit="event.preventDefault()">
+    <div class="filters">
+      <div>
+        <label class="field" for="color">Colour by</label>
+        <select id="color">
+          <option value="theme">Theme</option>
+          <option value="type">Presentation type</option>
+          <option value="track">Track</option>
+          <option value="sector">Institution type</option>
+          <option value="city">Hub</option>
+        </select>
+      </div>
+      <div><label class="field" for="f-theme">Theme</label><select id="f-theme"><option value="">All themes</option></select></div>
+      <div><label class="field" for="f-type">Presentation</label><select id="f-type"><option value="">All types</option></select></div>
+      <div><label class="field" for="f-track">Track</label><select id="f-track"><option value="">All tracks</option></select></div>
+      <div><label class="field" for="f-city">Hub</label><select id="f-city"><option value="">All hubs</option></select></div>
+      <div><label class="field" for="f-sector">Institution type</label><select id="f-sector"><option value="">All types</option></select></div>
+      <div style="align-self:end">
+        <label class="row" style="gap:.4rem;font-size:.85rem"><input type="checkbox" id="f-selected" /> Only orals &amp; spotlights</label>
+      </div>
+      <div style="align-self:end"><button class="btn small" type="button" id="map-reset">Reset filters &amp; view</button></div>
+    </div>
+  </form>
+
+  <div class="map-shell" style="margin-top:.8rem">
+    <canvas id="map" aria-label="Scatter plot of NeurIPS papers"></canvas>
+    <div class="map-controls" style="justify-content:flex-end">
+      <button class="icon-btn" type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      <button class="icon-btn" type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button class="icon-btn" type="button" id="map-fit" aria-label="Fit all points">⤢</button>
+    </div>
+    <div class="map-tooltip" id="map-tip"></div>
+    <div class="map-side" id="map-side"></div>
+  </div>
+  <div class="map-legend" id="legend"></div>
+  <p class="small faint" style="margin-top:.5rem">
+    Positions come from a 2D layout of the abstract embeddings, drawn around topic centres. Theme and topic
+    labels are keyword-based from titles in this build (model labels where available).
+    {stats.totals.generated.toLocaleString()} of {stats.totals.papers.toLocaleString()} papers have a
+    one-liner and highlights.
+  </p>
+  <div class="notice warn" id="map-empty" hidden style="margin-top:1rem">
+    The map needs the enriched cluster coordinates. Run the enrichment pipeline, then rebuild the site.
+  </div>
+</Base>
+
+<script>
+  import '../scripts/map';
+</script>

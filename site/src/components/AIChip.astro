@@ -1,0 +1,5 @@
+---
+interface Props { href?: string; text?: string; }
+const { href = '#abstract', text = 'AI-generated from the abstract' } = Astro.props;
+---
+<a class="ai-chip" href={href} title="Generated text, derived only from the paper abstract">{text}</a>

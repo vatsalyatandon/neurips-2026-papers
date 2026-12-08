@@ -1,0 +1,7 @@
+---
+interface Props { sentences: string[]; }
+const { sentences } = Astro.props;
+---
+{sentences.map((s, i) => (
+  <><span class="s" data-i={i}>{s}</span>{' '}</>
+))}

@@ -1,0 +1,23 @@
+---
+import { url } from '../lib/site';
+---
+<footer class="site-footer">
+  <div class="wrap cols">
+    <div>
+      <b>NeurIPS 2026 Explorer</b>
+      <p class="small">Metadata and abstracts from the public neurips.cc programme, gathered 7 December 2026.
+      No PDFs are stored. Summaries, tags, topic labels and briefs are AI-generated from abstracts and are
+      labelled as such; they can be wrong. Always check the original abstract or paper.</p>
+    </div>
+    <div>
+      <b>Explore</b>
+      <p class="small"><a href={url('/map/')}>Map</a> · <a href={url('/triage/')}>Triage</a> ·
+      <a href={url('/planner/')}>Planner</a> · <a href={url('/stats/')}>Statistics</a></p>
+    </div>
+    <div>
+      <b>About the data</b>
+      <p class="small"><a href={url('/about/')}>Provenance and limitations</a><br>
+      <a href="https://neurips.cc/Downloads/2026">Official paper list</a></p>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,85 @@
+---
+import Base from '../layouts/Base.astro';
+import { stats } from '../lib/data';
+import { url } from '../lib/site';
+const t = stats.totals;
+---
+<Base title="About the data" description="Provenance, AI labelling and limitations of the NeurIPS 2026 Explorer.">
+  <div class="narrow">
+    <h1>About the data</h1>
+    <p class="lede">A metadata explorer for the NeurIPS 2026 programme. It is not an official NeurIPS product.</p>
+
+    <h2>Where the metadata comes from</h2>
+    <p>Titles, authors, author-entered affiliations, abstracts, tracks, presentation types, primary areas, session
+    names and times, and links were collected from the public <a href="https://neurips.cc/Downloads/2026">neurips.cc
+    programme</a> on 7 December 2026. No PDFs are stored and no paper full text is used. The repository contains the
+    collection scripts and the raw JSON/CSV.</p>
+    <p>The programme has <b>{t.papers.toLocaleString()}</b> entries: {t.core.toLocaleString()} Main Track,
+    Datasets &amp; Benchmarks and Position Papers, plus journal-to-conference, Bridging the Future and MLRC posters.
+    Workshops are not included.</p>
+
+    <h2>What is AI-generated</h2>
+    <p>For the 200-paper LLM sample, everything in this list is generated locally from the
+    <b>abstract only</b> and labelled in the interface:</p>
+    <ul>
+      <li>the one-sentence claim on each paper (“one-liner”);</li>
+      <li>the 3–4 sentence plain-language summary and its tags;</li>
+      <li>the paper-type label;</li>
+      <li>theme and topic labels and descriptions;</li>
+      <li>the 150–250 word theme and topic briefs, whose sentences cite paper ids.</li>
+    </ul>
+    <p>Generation uses a local open model (no paid API). Every summary sentence carries the indices of the abstract
+    sentences it restates, and a validation step rejects invented numbers and weakly supported text. The 200-paper
+    audit is in <span class="mono">data/enriched/AUDIT.md</span>. Even so: <b>generated text can be wrong</b>. The
+    abstract and the paper are the authority.</p>
+
+    <h2>LLM sample vs extractive fallback</h2>
+    <p>A local open model was run on a stratified <b>200-paper sample</b>, with schema validation, a
+    number guard and an embedding-support check. Those records are labelled <b>AI-generated from the
+    abstract</b>. The full 9,142-paper model run was not completed in this build: local GPU throughput
+    on this machine fell to roughly 5 tokens per second, which would have taken days.</p>
+    <p>Every other paper uses a deterministic <b>extractive</b> fallback: the “key sentence” is the
+    highest-scoring sentence under TextRank, the “abstract highlights” are three or four sentences
+    copied verbatim (with their positions), tags are TF-IDF terms from the title and abstract, and the
+    paper type is rule-based. Nothing is generated. These records are labelled
+    “Extractive from the abstract”, and their sentences can be checked word-for-word against the
+    abstract on the same page.</p>
+    <p>Theme and topic labels in this build are keyword-based from member titles; the model-written
+    labels and briefs appear where the LLM sample covers a cluster. The pipeline is resumable: the
+    model can fill the remaining papers later and the site can be rebuilt.</p>
+
+    <h2>Blank fields stay blank</h2>
+    <p>631 entries have no primary area, 148 have no OpenReview link, and 15 have no poster session/time. Where the
+    source is blank, the explorer shows nothing or says “not listed in the source”. It does not fill gaps with
+    guesses. The PDF link is derived from the OpenReview forum id and is labelled <b>“PDF (link not verified)”</b>.</p>
+
+    <h2>Affiliations</h2>
+    <p>Affiliations are free text entered by authors. The explorer adds a canonical institution, a type
+    (academia, industry, government, non-profit, unknown) and a country using a curated alias table and a local model.
+    This is imperfect: “unknown” is common in the tail, multi-institution strings use the first institution, and
+    variants may not always merge. Raw strings are shown on each paper page.</p>
+
+    <h2>Time zones and clashes</h2>
+    <p>Poster sessions are listed for Sydney, Atlanta and Paris. The source gives an ISO instant; the explorer
+    converts it to each hub’s IANA zone (Australia/Sydney, America/New_York, Europe/Paris), which yields the expected
+    local start times. The source gives <b>no end time</b>; the planner and .ics export assume a 90-minute block and
+    say so. Same-hub sessions do not overlap; papers at different hubs cannot both be attended in person.</p>
+
+    <h2>Duplicates</h2>
+    <p>Six Bridging the Future projects appear once per hub, with separate ids. They are collapsed to one point in the
+    map and clusters, and each paper page lists the other hub presentations under “Also presented at”. All 9,142
+    entries and links remain.</p>
+
+    <h2>Privacy</h2>
+    <p>No accounts, no analytics, no comments, no server. Saved papers and triage decisions live in your browser’s
+    localStorage and never leave it. The site is static files on GitHub Pages.</p>
+
+    <h2>Reproduce it</h2>
+    <p>The pipeline, prompts, schemas, caches and tests are in the repository. Enrichment is resumable and cached per
+    paper; the site is built from committed enrichment output. See the README’s Site section and
+    <a href={url('/stats/')}>the statistics page</a> for the selective-slot caveats.</p>
+
+    <p class="small faint" style="margin-top:2rem">Metadata is provided as-is. Check the official programme for the
+    authoritative record. Report a problem in the repository.</p>
+  </div>
+</Base>

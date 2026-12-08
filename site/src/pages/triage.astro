@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/site';
+---
+<Base title="Triage" description="Keep or skip NeurIPS 2026 papers one card at a time, then export your reading list.">
+  <div class="spread">
+    <div>
+      <h1 style="margin-bottom:.2rem">Triage</h1>
+      <p class="small muted" style="margin:0">One paper at a time. Keep what looks useful, skip the rest, open anything you want to read properly.</p>
+    </div>
+    <span class="small muted" id="progress">…</span>
+  </div>
+
+  <form class="panel panel-pad" style="margin-top:1rem" onsubmit="event.preventDefault()">
+    <div class="filters">
+      <div><label class="field" for="scope-theme">Theme</label><select id="scope-theme"><option value="">All themes</option></select></div>
+      <div><label class="field" for="scope-topic">Topic</label><select id="scope-topic"><option value="">All topics</option></select></div>
+      <div><label class="field" for="scope-type">Presentation</label><select id="scope-type"><option value="">All types</option></select></div>
+      <div style="align-self:end"><button class="btn small" type="button" id="restart">Restart this scope</button></div>
+    </div>
+  </form>
+
+  <div class="triage-stage" style="margin-top:1rem">
+    <div>
+      <div class="card-deck">
+        <article class="tcard" id="tcard" aria-live="polite"></article>
+        <div class="empty" id="deck-empty" hidden>
+          <p><b>No more cards in this scope.</b></p>
+          <p class="small">Change the scope, restart, or review your saved list.</p>
+        </div>
+      </div>
+      <div class="deck-actions">
+        <button class="btn" type="button" data-act="skip">← Skip</button>
+        <button class="btn" type="button" data-act="open">Open</button>
+        <button class="btn primary" type="button" data-act="keep">Keep →</button>
+      </div>
+      <p class="small faint" style="text-align:center;margin-top:.6rem">
+        Keyboard: ← skip · → or space keep · enter open · backspace undo. On touch, swipe the card.
+      </p>
+    </div>
+
+    <aside class="panel panel-pad">
+      <div class="spread">
+        <h2 style="margin:0">Saved</h2>
+        <button class="chip" type="button" id="saved-undo">Undo</button>
+      </div>
+      <p class="small muted" id="saved-count">0 saved</p>
+      <ul class="saved-list" id="saved-list"></ul>
+      <div class="grid" style="gap:.4rem;margin-top:.6rem">
+        <button class="btn small" type="button" id="export-md">Export Markdown</button>
+        <button class="btn small" type="button" id="export-csv">Export CSV</button>
+        <a class="btn small primary" href={url('/planner/')}>Plan the poster walk →</a>
+        <button class="btn small" type="button" id="clear-saved">Clear saved</button>
+      </div>
+      <p class="small faint" style="margin-top:.8rem">Saved in this browser only. No account, no server.</p>
+    </aside>
+  </div>
+</Base>
+
+<script>
+  import '../scripts/triage';
+</script>

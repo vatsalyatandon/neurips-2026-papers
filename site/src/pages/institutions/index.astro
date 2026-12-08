@@ -1,0 +1,48 @@
+---
+import Base from '../../layouts/Base.astro';
+import { stats, institutions } from '../../lib/data';
+import { url } from '../../lib/site';
+---
+<Base title="Institutions" description="Papers per institution at NeurIPS 2026, with presentation type and theme.">
+  <h1>Institutions</h1>
+  <p class="lede">
+    {(institutions.length || 0).toLocaleString()} canonical institutions, derived from free-text author affiliations.
+    “Papers” counts distinct papers with at least one author there. Institution type and country are normalised and
+    may be wrong; blank source strings stay blank.
+  </p>
+
+  <form class="panel panel-pad" style="margin-top:1rem" onsubmit="event.preventDefault()">
+    <div class="filters">
+      <div style="grid-column:1/-1"><label class="field" for="inst-q">Search institution</label>
+        <input id="inst-q" type="search" placeholder="e.g. Tsinghua, DeepMind, Max Planck" autocomplete="off" /></div>
+      <div><label class="field" for="inst-type">Type</label><select id="inst-type"><option value="">All types</option></select></div>
+      <div><label class="field" for="inst-country">Country</label><select id="inst-country"><option value="">All countries</option></select></div>
+    </div>
+    <div class="row" style="margin-top:.7rem"><span class="small muted" id="inst-count">Loading…</span></div>
+  </form>
+
+  <div class="table-wrap" style="margin-top:1rem">
+    <table>
+      <thead><tr>
+        <th class="num">#</th>
+        <th data-sort="canonical" style="cursor:pointer">Institution</th>
+        <th data-sort="type" style="cursor:pointer">Type</th>
+        <th data-sort="country" style="cursor:pointer">Country</th>
+        <th class="num" data-sort="papers" style="cursor:pointer">Papers</th>
+        <th class="num" data-sort="oral" style="cursor:pointer">Oral</th>
+        <th class="num" data-sort="spotlight" style="cursor:pointer">Spotlight</th>
+        <th>Top theme</th>
+      </tr></thead>
+      <tbody id="inst-body"></tbody>
+    </table>
+  </div>
+  <div class="row" style="justify-content:center;margin-top:1rem"><button class="btn" id="inst-more" type="button" hidden>Load more</button></div>
+  <p class="small faint" style="margin-top:1rem">
+    Counts are based on {(stats.totals.papers).toLocaleString()} programme entries. Raw affiliation strings are available on each paper page.
+    See the <a href={url('/stats/')}>selective-slot analysis</a> for caveats about small groups.
+  </p>
+</Base>
+
+<script>
+  import '../../scripts/institutions';
+</script>

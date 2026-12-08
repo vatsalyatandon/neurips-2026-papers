@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import PaperRow from '../../components/PaperRow.astro';
+import { lookups, papersForSession, sortPapers } from '../../lib/data';
+import { url } from '../../lib/site';
+
+export function getStaticPaths() {
+  return (lookups.sessions || []).map((s: any) => ({ params: { slug: s.id }, props: { label: s.label } }));
+}
+const label = Astro.props.label;
+const s = (lookups.sessions || []).find((x: any) => x.label === label);
+const members = sortPapers(papersForSession(label));
+---
+<Base title={s?.label || 'Session'} description={`Papers in ${s?.label || 'this session'} at NeurIPS 2026.`}>
+  <nav class="small muted" aria-label="Breadcrumb"><a href={url('/')}>Home</a> / <a href={url('/papers/')}>Papers</a> / <span>{s?.label}</span></nav>
+  <h1 style="margin-top:.6rem">{s?.label}</h1>
+  <div class="row">
+    {s?.city ? <span class="chip">{s.city}</span> : null}
+    {s?.local_label ? <span class="chip">{s.local_label}</span> : null}
+    <span class="chip">{members.length.toLocaleString()} papers</span>
+  </div>
+  {s?.utc ? <p class="small muted" style="margin-top:.8rem">Venue time: {s.local_label} · UTC <time data-utc={s.utc}>{s.local_label}</time> · your time: <time data-utc={s.utc}>—</time></p> : null}
+  <ul class="paper-list" style="margin-top:1rem">{members.map((p: any) => <PaperRow p={p} />)}</ul>
+</Base>
+
+<script>
+  import '../../scripts/time';
+</script>

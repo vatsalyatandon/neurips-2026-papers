@@ -1,0 +1,207 @@
+---
+import Base from '../../layouts/Base.astro';
+import AIChip from '../../components/AIChip.astro';
+import Badge from '../../components/Badge.astro';
+import AbstractSpans from '../../components/AbstractSpans.astro';
+import { papers, paperById, themeById, topicById } from '../../lib/data';
+import { url, pct } from '../../lib/site';
+import { institutionLine, trim } from '../../lib/format';
+
+export function getStaticPaths() {
+  return papers.map((p) => ({ params: { id: String(p.id) } }));
+}
+
+const id = Number(Astro.params.id);
+const p = paperById.get(id);
+if (!p) throw new Error(`unknown paper ${id}`);
+const theme = themeById.get(p.theme);
+const topic = topicById.get(p.topic);
+const neighbours = (p.neighbours || []).map((n: number) => paperById.get(n)).filter(Boolean);
+const also = (p.also_at || []).map((n: number) => paperById.get(n)).filter(Boolean);
+const shown = p.authors.slice(0, 12);
+const rest = p.authors.slice(12);
+const link = (href: string, label: string, note = '') => ({ href, label, note });
+const links = [
+  p.links.neurips ? link(p.links.neurips, 'NeurIPS page') : null,
+  p.links.openreview ? link(p.links.openreview, 'OpenReview') : null,
+  p.links.pdf ? link(p.links.pdf, 'PDF (link not verified)', 'Derived from the OpenReview id; not checked.') : null,
+  p.links.oral ? link(p.links.oral, 'Oral session page') : null,
+  p.links.project ? link(p.links.project, 'Project page') : null,
+].filter(Boolean) as { href: string; label: string; note: string }[];
+const desc = p.one_liner || trim(p.abstract, 155);
+const isLLM = p.method === 'llm';
+const isExt = p.method === 'extractive';
+const oneLabel = isLLM ? 'One-liner' : 'Key sentence';
+const sumLabel = isLLM ? 'Plain summary' : 'Abstract highlights';
+---
+<Base title={p.title} description={desc}>
+  <article class="paper-head stack" data-paper-reading>
+    <nav class="small muted" aria-label="Breadcrumb">
+      <a href={url('/')}>Home</a> /
+      <a href={url('/papers/')}>Papers</a> /
+      <span>{p.id}</span>
+    </nav>
+
+    <div class="row">
+      <Badge value={p.type} />
+      <Badge kind="track" value={p.track} />
+      {p.city ? <span class="chip">{p.city}{p.session ? ` · ${p.session}` : ''}</span> : null}
+    </div>
+
+    <h1>{p.title}</h1>
+
+    <div class="author-list" id="authors">
+      {shown.map((a: string, i: number) => {
+        const inst = p.institutions[i] || {};
+        const label = inst.canonical || inst.raw || '';
+        return (
+          <span class="author">
+            {a}{label ? <span class="aff" title={inst.raw || label}> · {label}</span> : null}
+            {i < shown.length - 1 || rest.length ? '; ' : ''}
+          </span>
+        );
+      })}
+      {rest.length ? (
+        <details>
+          <summary>Show all {p.authors.length} authors</summary>
+          <div style="margin-top:.5rem">
+            {rest.map((a: string, j: number) => {
+              const inst = p.institutions[j + 12] || {};
+              const label = inst.canonical || inst.raw || '';
+              return (
+                <span class="author">{a}{label ? <span class="aff"> · {label}</span> : null}{j < rest.length - 1 ? '; ' : ''}</span>
+              );
+            })}
+          </div>
+        </details>
+      ) : null}
+    </div>
+
+    <div class="row">
+      {theme ? <a class="chip" href={url(`/themes/${theme.slug}/`)}>{theme.label}</a> : null}
+      {topic ? <a class="chip" href={url(`/topics/${topic.slug}/`)}>{topic.label}</a> : null}
+      {p.paper_type ? <span class="chip" title={isLLM ? 'AI-generated classification' : 'Rule-based classification from track, title and abstract'}>{p.paper_type.replaceAll('_', ' ')}</span> : null}
+      {isLLM ? <AIChip href="#abstract" text="Theme, topic and type are AI-generated" /> :
+        isExt ? <span class="chip" title="Verbatim sentences from the abstract; no model was used">Extractive from the abstract</span> : null}
+    </div>
+
+    {p.session ? (
+      <div class="panel-2 small">
+        <b>{p.city}</b> · {p.session}<br />
+        Venue time: <time data-utc={p.start}>{p.start_local_label}</time>
+        <span class="faint">({p.start_local_label})</span><br />
+        Your time: <time data-utc={p.start}>—</time>
+      </div>
+    ) : (
+      <div class="notice small">Poster session and time are not listed in the source for this entry.</div>
+    )}
+
+    {links.length ? (
+      <div class="row">
+        {links.map((l) => (
+          <a class="btn small" href={l.href} title={l.note} rel="noopener">{l.label}</a>
+        ))}
+      </div>
+    ) : null}
+  </article>
+
+  <section class="panel panel-pad" style="margin-top:1.2rem">
+    <div class="spread">
+      <h2 style="margin:0">Read at your depth</h2>
+      {isLLM ? <AIChip href="#abstract" /> : isExt ? <span class="chip">Extractive from the abstract</span> : null}
+    </div>
+    {p.generated ? (
+      <>
+        <div class="dial" role="group" aria-label="Reading depth" style="margin-top:.8rem">
+          <button type="button" data-depth="one" aria-pressed="true">{oneLabel}</button>
+          <button type="button" data-depth="summary" aria-pressed="false">{sumLabel}</button>
+          <button type="button" data-depth="abstract" aria-pressed="false">Original abstract</button>
+        </div>
+
+        <div class="depth-body" data-panel="one">
+          <p style="font-size:1.22rem;line-height:1.5;max-width:62ch;margin:.2rem 0 0">{p.one_liner}</p>
+          <p class="small faint" style="margin-top:.6rem">{isLLM ? 'A single-sentence claim generated from the abstract. Check the source before citing.' : 'The abstract sentence with the highest TextRank score, copied verbatim and capped at 25 words.'}</p>
+        </div>
+
+        <div class="depth-body" data-panel="summary" hidden>
+          <ol class="summary-list">
+            {(p.plain_summary || []).map((s: any, i: number) => (
+              <li>
+                <button class="summary-sentence" type="button" data-src={JSON.stringify(s.sources)} aria-describedby="source-help">
+                  {s.text}
+                  <span class="cite">¶{s.sources.map((x: number) => x + 1).join(', ')}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p class="small faint" id="source-help">{isLLM ? 'Hover or tap a sentence to see the abstract sentences it restates.' : 'These sentences are copied verbatim from the abstract; the numbers are their positions.'}</p>
+          <div class="source-panel" data-source-panel hidden>
+            <div class="spread">
+              <b class="small">Source sentences from the abstract</b>
+              <button class="btn small" type="button" data-source-toggle aria-expanded="false">Show / hide</button>
+            </div>
+            <div class="abstract" style="margin-top:.5rem"><AbstractSpans sentences={p.sentences} /></div>
+          </div>
+        </div>
+
+        <div class="depth-body" data-panel="abstract" hidden>
+          <div class="abstract" id="abstract"><AbstractSpans sentences={p.sentences} /></div>
+        </div>
+      </>
+    ) : (
+      <>
+        <div class="notice warn" style="margin-top:.8rem">
+          The plain-language summary has not been generated for this paper yet. The original abstract is shown below.
+        </div>
+        <div class="abstract" id="abstract" style="margin-top:.8rem"><AbstractSpans sentences={p.sentences} /></div>
+      </>
+    )}
+  </section>
+
+  {neighbours.length ? (
+    <section style="margin-top:1.6rem">
+      <div class="spread">
+        <h2 style="margin:0">Nearest neighbours</h2>
+        <span class="small faint">By embedding similarity over title + abstract</span>
+      </div>
+      <div class="neighbours" style="margin-top:.8rem">
+        {neighbours.map((n: any) => (
+          <a class="nb" href={url(`/papers/${n.id}/`)}>
+            <b>{n.title}</b>
+            <span>{n.one_liner || trim(n.sentences?.[0] || '', 120)}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  ) : null}
+
+  {also.length ? (
+    <section style="margin-top:1.6rem">
+      <h2>Also presented at</h2>
+      <ul>
+        {also.map((n: any) => (
+          <li><a href={url(`/papers/${n.id}/`)}>{n.city || 'Hub not listed'}{n.session ? ` · ${n.session}` : ''}</a>
+            <span class="small muted"> · <time data-utc={n.start}>{n.start_local_label || 'time not listed'}</time></span></li>
+        ))}
+      </ul>
+    </section>
+  ) : null}
+
+  <section style="margin-top:1.6rem">
+    <h2>Deep dive</h2>
+    <div class="deepline">
+      Full-text features (section-level summaries, figures, code and citations) are not part of this version.
+      This space is reserved for them. Only the abstract is used today.
+    </div>
+  </section>
+
+  <section style="margin-top:1.6rem" class="small muted">
+    <p>Source: <a href={p.links.neurips}>{p.links.neurips}</a>. Metadata only; no PDF stored.
+    {p.decision ? <> Official decision: <span class="mono">{p.decision}</span>.</> : null}</p>
+  </section>
+</Base>
+
+<script>
+  import '../../scripts/time';
+  import '../../scripts/paper';
+</script>

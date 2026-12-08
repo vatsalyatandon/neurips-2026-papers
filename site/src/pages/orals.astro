@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import PaperRow from '../components/PaperRow.astro';
+import { papers, stats } from '../lib/data';
+const order: Record<string, number> = { Oral: 0, Spotlight: 1 };
+const sel = papers.filter((p) => p.type === 'Oral' || p.type === 'Spotlight')
+  .sort((a, b) => (order[a.type] - order[b.type]) || a.title.localeCompare(b.title));
+const orals = sel.filter((p) => p.type === 'Oral');
+const spots = sel.filter((p) => p.type === 'Spotlight');
+---
+<Base title="Orals & spotlights" description="Every oral and spotlight at NeurIPS 2026, with themes and sessions.">
+  <h1>Orals &amp; spotlights</h1>
+  <p class="lede">{orals.length} orals and {spots.length} spotlights out of {stats.totals.core.toLocaleString()} conference papers.</p>
+  <h2>Orals ({orals.length})</h2>
+  <ul class="paper-list">{orals.map((p) => <PaperRow p={p} showTheme />)}</ul>
+  <h2>Spotlights ({spots.length})</h2>
+  <ul class="paper-list">{spots.map((p) => <PaperRow p={p} showTheme />)}</ul>
+</Base>

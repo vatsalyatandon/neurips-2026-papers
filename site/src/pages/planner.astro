@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/site';
+---
+<Base title="Planner" description="Turn saved NeurIPS 2026 papers into a poster-walk itinerary with venue and local times, clash flags and .ics export.">
+  <div class="spread">
+    <div>
+      <h1 style="margin-bottom:.2rem">Poster walk</h1>
+      <p class="small muted" style="margin:0">Your saved papers, grouped by hub, session and start time.</p>
+    </div>
+    <span class="small muted" id="plan-count"></span>
+  </div>
+
+  <div class="notice small" style="margin-top:1rem">
+    Each paper is presented at one hub (Sydney, Atlanta or Paris). Sessions within a hub do not overlap.
+    The source gives a start time but <b>no end time</b>, so clash checks and calendar events assume a
+    90-minute block. Times are shown in venue-local time and your local time.
+  </div>
+
+  <div class="panel panel-pad" id="tools" style="margin-top:1rem" hidden>
+    <div class="row">
+      <label class="row" style="gap:.4rem">
+        <span class="small muted">I'm attending at</span>
+        <select id="hub" style="width:auto"></select>
+      </label>
+      <button class="btn small" type="button" id="download-ics">Download .ics</button>
+      <button class="btn small" type="button" id="download-md">Download Markdown</button>
+      <a class="btn small" href={url('/triage/')}>← Back to triage</a>
+    </div>
+  </div>
+
+  <div class="timeline" id="plan" style="margin-top:1rem"></div>
+
+  <div class="panel panel-pad" id="empty" hidden style="margin-top:1rem">
+    <h2 style="margin-top:0">No saved papers yet</h2>
+    <p>Keep a few papers in <a href={url('/triage/')}>Triage</a> or <a href={url('/papers/')}>search</a>,
+    then come back here to build the walk.</p>
+  </div>
+</Base>
+
+<script>
+  import '../scripts/time';
+  import '../scripts/planner';
+</script>

@@ -1,0 +1,119 @@
+---
+import Base from '../layouts/Base.astro';
+import { stats, lookups } from '../lib/data';
+import { url, pct } from '../lib/site';
+const t = stats.totals;
+const byTheme = stats.selective.by_theme || [];
+const byArea = stats.selective.by_area || [];
+const byTopic = stats.selective.by_topic || [];
+const rate = (x: any) => (x.core ? x.core_selected / x.core : 0);
+const themeSlug = (id: string) => (lookups.themes || []).find((t: any) => t.id === id)?.slug || id;
+---
+<Base title="Statistics" description="Where the NeurIPS 2026 oral and spotlight slots went, by theme, topic and official area, with counts and small-group warnings.">
+  <h1>Where the selective slots went</h1>
+  <p class="lede">
+    Oral and spotlight rates by AI-discovered theme, topic and the official primary area.
+    Every row shows the counts it rests on. Groups with fewer than 30 conference papers are marked
+    <span class="small-flag">small</span> and should not be read as a rate.
+  </p>
+
+  <div class="stat-row" style="margin-top:1.2rem">
+    <div class="stat"><b>{t.papers.toLocaleString()}</b><span>programme entries</span></div>
+    <div class="stat"><b>{t.core.toLocaleString()}</b><span>conference papers</span></div>
+    <div class="stat"><b>{t.oral + t.spotlight}</b><span>orals + spotlights</span></div>
+    <div class="stat"><b>{pct(t.oral + t.spotlight, t.core)}</b><span>of conference papers selected</span></div>
+  </div>
+
+  <div class="grid two" style="margin-top:1.6rem">
+    <div class="panel panel-pad">
+      <h2 style="margin-top:0">By track</h2>
+      <div class="table-wrap">
+        <table><thead><tr><th>Track</th><th class="num">Papers</th><th class="num">Oral</th><th class="num">Spotlight</th></tr></thead>
+          <tbody>{stats.by_track.map((x: any) => (
+            <tr><td>{x.label}</td><td class="num">{x.count.toLocaleString()}</td><td class="num">{x.oral}</td><td class="num">{x.spotlight}</td></tr>
+          ))}</tbody></table>
+      </div>
+    </div>
+    <div class="panel panel-pad">
+      <h2 style="margin-top:0">By hub</h2>
+      <div class="table-wrap">
+        <table><thead><tr><th>Hub</th><th class="num">Papers</th><th class="num">Oral</th><th class="num">Spotlight</th></tr></thead>
+          <tbody>{stats.by_city.map((x: any) => (
+            <tr><td>{x.label}</td><td class="num">{x.count.toLocaleString()}</td><td class="num">{x.oral}</td><td class="num">{x.spotlight}</td></tr>
+          ))}</tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <section style="margin-top:2rem">
+    <div class="spread"><h2 style="margin:0">By theme</h2><span class="small faint">denominator: conference papers only</span></div>
+    <div class="table-wrap" style="margin-top:.7rem">
+      <table>
+        <thead><tr><th>Theme</th><th class="num">Core papers</th><th class="num">Oral</th><th class="num">Spotlight</th><th class="num">Selected</th><th>Rate</th><th></th></tr></thead>
+        <tbody>
+          {byTheme.map((x: any) => (
+            <tr>
+              <td>{x.key ? <a href={url(`/themes/${themeSlug(x.key)}/`)}>{x.label}</a> : x.label}</td>
+              <td class="num">{x.core.toLocaleString()}</td>
+              <td class="num">{x.oral}</td><td class="num">{x.spotlight}</td>
+              <td class="num">{x.core_selected}</td>
+              <td class="num">{pct(x.core_selected, x.core)}</td>
+              <td>
+                <div class="bar"><i style={`width:${Math.max(2, 100 * rate(x))}%`}></i></div>
+                {x.small ? <span class="small-flag">small</span> : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section style="margin-top:2rem">
+    <h2>By official primary area</h2>
+    <p class="small muted">These are the areas authors selected on neurips.cc; 631 entries left the field blank. Blank stays “Not listed”.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Primary area</th><th class="num">Core papers</th><th class="num">Oral</th><th class="num">Spotlight</th><th class="num">Selected</th><th class="num">Rate</th><th></th></tr></thead>
+        <tbody>
+          {byArea.map((x: any) => (
+            <tr>
+              <td>{x.label}</td>
+              <td class="num">{x.core.toLocaleString()}</td>
+              <td class="num">{x.oral}</td><td class="num">{x.spotlight}</td>
+              <td class="num">{x.core_selected}</td><td class="num">{pct(x.core_selected, x.core)}</td>
+              <td>{x.small ? <span class="small-flag">small</span> : null}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <details style="margin-top:2rem">
+    <summary><b>By topic</b> ({(lookups.topics || []).length} topics)</summary>
+    <div class="table-wrap" style="margin-top:.7rem">
+      <table>
+        <thead><tr><th>Topic</th><th class="num">Core papers</th><th class="num">Selected</th><th class="num">Rate</th><th></th></tr></thead>
+        <tbody>
+          {byTopic.map((x: any) => (
+            <tr><td>{x.label}</td><td class="num">{x.core.toLocaleString()}</td><td class="num">{x.core_selected}</td>
+              <td class="num">{pct(x.core_selected, x.core)}</td><td>{x.small ? <span class="small-flag">small</span> : null}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <section class="panel panel-pad" style="margin-top:2rem">
+    <h2 style="margin-top:0">How to read this</h2>
+    <ul class="small muted">
+      <li>Denominator: the {t.core.toLocaleString()} Main Track, Datasets &amp; Benchmarks and Position Papers.
+        Journal-to-conference, Bridging the Future and MLRC entries are poster-only and are excluded from the rates.</li>
+      <li>Numerator: papers with an oral or spotlight decision. Position papers with a bare “Accept” are counted as posters.</li>
+      <li>Theme and topic groupings are AI-discovered from abstracts, not official categories. Labels are generated; counts are computed.</li>
+      <li>Rates are descriptive, not causal. Committees, reviewer pools and topic sizes vary; a high or low rate does not measure quality.</li>
+      <li>Groups below 30 core papers are marked <span class="small-flag">small</span>: one or two orals can move the rate by many points.</li>
+    </ul>
+  </section>
+</Base>

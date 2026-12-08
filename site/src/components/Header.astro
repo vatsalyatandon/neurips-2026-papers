@@ -1,0 +1,46 @@
+---
+import { url, SITE_NAME } from '../lib/site';
+const path = Astro.url.pathname;
+const items = [
+  ['/map/', 'Map'],
+  ['/papers/', 'Papers'],
+  ['/themes/', 'Themes'],
+  ['/institutions/', 'Institutions'],
+  ['/stats/', 'Stats'],
+  ['/triage/', 'Triage'],
+  ['/planner/', 'Planner'],
+];
+const active = (href: string) => {
+  const p = url(href);
+  return path === p || (href !== '/' && path.startsWith(p));
+};
+---
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href={url('/')}><span class="dot" aria-hidden="true"></span>{SITE_NAME}</a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      {items.map(([href, label]) => (
+        <a href={url(href)} aria-current={active(href) ? 'page' : undefined}>{label}</a>
+      ))}
+    </nav>
+    <div class="header-tools">
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+      <button class="icon-btn menu" id="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</header>
+<script>
+  const t = document.getElementById('theme-toggle');
+  t?.addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('n26-theme', next); } catch {}
+  });
+  const m = document.getElementById('menu-toggle');
+  m?.addEventListener('click', () => {
+    const nav = document.getElementById('site-nav');
+    const open = nav?.classList.toggle('open');
+    m.setAttribute('aria-expanded', String(!!open));
+  });
+</script>

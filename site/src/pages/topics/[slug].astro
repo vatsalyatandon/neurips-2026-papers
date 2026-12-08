@@ -1,0 +1,70 @@
+---
+import Base from '../../layouts/Base.astro';
+import AIChip from '../../components/AIChip.astro';
+import PaperRow from '../../components/PaperRow.astro';
+import { lookups, topicById, themeById, papersForTopic, sortPapers, institutionByCanonical } from '../../lib/data';
+import { url, pct } from '../../lib/site';
+import { briefHtml } from '../../lib/brief';
+
+export function getStaticPaths() {
+  return (lookups.topics || []).map((t: any) => ({ params: { slug: t.slug }, props: { id: t.id } }));
+}
+const t = topicById.get(Astro.props.id);
+if (!t) throw new Error('unknown topic');
+const theme = themeById.get(t.theme);
+const members = sortPapers(papersForTopic(t.id));
+---
+<Base title={t.label} description={t.description || `NeurIPS 2026 topic: ${t.label}`}>
+  <nav class="small muted" aria-label="Breadcrumb"><a href={url('/')}>Home</a> /
+    {theme ? <><a href={url(`/themes/${theme.slug}/`)}>{theme.label}</a> / </> : null}
+    <span>{t.label}</span></nav>
+  <h1 style="margin-top:.6rem">{t.label}</h1>
+  <p class="lede">{t.description}</p>
+  <div class="row">
+    <span class="chip">{t.count.toLocaleString()} papers</span>
+    <span class="chip">{t.oral} oral</span>
+    <span class="chip">{t.spotlight} spotlight</span>
+    <span class="chip">{pct(t.oral + t.spotlight, t.count)} selected</span>
+    {t.brief ? <AIChip href="#brief" text="Label, description and brief are AI-generated from abstracts" /> :
+      <span class="chip" title="Keyword label from member titles; no model brief in this build">Keyword label from titles</span>}
+  </div>
+
+  {t.brief ? (
+    <section class="panel panel-pad" style="margin-top:1.2rem" id="brief">
+      <div class="spread"><h2 style="margin:0">What this topic is about</h2><AIChip href="#brief" /></div>
+      <p class="brief" set:html={briefHtml(t.brief)} style="margin-top:.7rem"></p>
+      <p class="small faint">AI-generated from the abstracts of the cited papers. Reflects abstracts only.</p>
+    </section>
+  ) : (
+    <div class="notice" style="margin-top:1.2rem">
+      No model-written brief in this build. The label and description are keyword-based from member titles.
+      {(t.top_terms || []).length ? <> Top terms: <b>{(t.top_terms || []).join(', ')}</b>.</> : null}
+    </div>
+  )}
+
+  <div class="grid two" style="margin-top:1.4rem">
+    <section>
+      <h2 style="margin-top:0">{members.length.toLocaleString()} papers</h2>
+      <ul class="paper-list">{members.map((p: any) => <PaperRow p={p} />)}</ul>
+    </section>
+    <aside class="stack">
+      {theme ? <div class="panel panel-pad"><h2 style="margin-top:0">Theme</h2>
+        <a class="paper-title" href={url(`/themes/${theme.slug}/`)}>{theme.label}</a>
+        <p class="small muted" style="margin-top:.4rem">{theme.description}</p></div> : null}
+      <div class="panel panel-pad">
+        <h2 style="margin-top:0">Top institutions</h2>
+        <ul class="paper-list">
+          {t.top_institutions.map(([name, n]: [string, number]) => {
+            const inst = institutionByCanonical.get(name);
+            return (
+              <li>
+                {inst ? <a class="paper-title" href={url(`/institutions/${inst.slug}/`)}>{name}</a> : <span>{name}</span>}
+                <div class="paper-meta">{n} papers</div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </aside>
+  </div>
+</Base>

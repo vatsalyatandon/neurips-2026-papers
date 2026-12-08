@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import PaperRow from '../../components/PaperRow.astro';
+import { institutions, papersByInstitution, sortPapers, themeById } from '../../lib/data';
+import { url, pct } from '../../lib/site';
+
+export function getStaticPaths() {
+  return (institutions || []).map((i: any) => ({ params: { slug: i.slug }, props: { slug: i.slug } }));
+}
+const entry = (institutions || []).find((i: any) => i.slug === Astro.props.slug);
+if (!entry) throw new Error('unknown institution');
+const members = sortPapers(papersByInstitution.get(entry.canonical) || []);
+const theme = themeById.get(entry.top_theme);
+---
+<Base title={entry.canonical} description={`${entry.papers} NeurIPS 2026 papers with authors at ${entry.canonical}.`}>
+  <nav class="small muted" aria-label="Breadcrumb"><a href={url('/')}>Home</a> / <a href={url('/institutions/')}>Institutions</a> / <span>{entry.canonical}</span></nav>
+  <h1 style="margin-top:.6rem">{entry.canonical}</h1>
+  <div class="row">
+    <span class="chip">{entry.type || 'unknown'}</span>
+    {entry.country && entry.country !== 'unknown' ? <span class="chip">{entry.country}</span> : null}
+    <span class="chip">{entry.papers} papers</span>
+    <span class="chip">{entry.oral} oral · {entry.spotlight} spotlight</span>
+    <span class="chip">{pct(entry.oral + entry.spotlight, entry.papers)} selected</span>
+    {theme ? <a class="chip" href={url(`/themes/${theme.slug}/`)}>{theme.label}</a> : null}
+  </div>
+  <p class="small muted" style="margin-top:.9rem">Affiliation strings are normalised from author-entered text. The raw strings appear next to authors on each paper page.</p>
+
+  <h2>{members.length.toLocaleString()} papers</h2>
+  <ul class="paper-list">{members.map((p: any) => <PaperRow p={p} />)}</ul>
+</Base>

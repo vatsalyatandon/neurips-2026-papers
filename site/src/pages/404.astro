@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/site';
+---
+<Base title="Not found" noindex>
+  <div class="narrow" style="padding:3rem 0">
+    <h1>That page is not here.</h1>
+    <p class="lede">The paper or page may have moved, or the link may be wrong.</p>
+    <div class="row"><a class="btn primary" href={url('/')}>Home</a><a class="btn" href={url('/papers/')}>Search papers</a></div>
+  </div>
+</Base>

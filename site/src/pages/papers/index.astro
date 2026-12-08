@@ -1,0 +1,54 @@
+---
+import Base from '../../layouts/Base.astro';
+import { url } from '../../lib/site';
+import { stats } from '../../lib/data';
+---
+<Base title="Papers" description="Search titles, one-liners, tags, authors and institutions across the NeurIPS 2026 programme.">
+  <h1>Papers</h1>
+  <p class="lede">
+    {stats.totals.papers.toLocaleString()} entries. Search titles, one-liners, tags, authors and institutions,
+    then narrow by track, presentation type, theme, paper type, hub or institution type.
+  </p>
+
+  <form class="panel panel-pad" id="filters" onsubmit="event.preventDefault()">
+    <div class="filters">
+      <div style="grid-column: 1 / -1">
+        <label class="field" for="q">Search</label>
+        <input id="q" type="search" autocomplete="off" placeholder="e.g. diffusion policy, Stanford, benchmark, unlearning" />
+      </div>
+      <div><label class="field" for="track">Track</label><select id="track"></select></div>
+      <div><label class="field" for="type">Presentation</label><select id="type"></select></div>
+      <div><label class="field" for="theme">Theme</label><select id="theme"></select></div>
+      <div><label class="field" for="topic">Topic</label><select id="topic"></select></div>
+      <div><label class="field" for="ptype">Paper type</label><select id="ptype"></select></div>
+      <div><label class="field" for="city">Hub</label><select id="city"></select></div>
+      <div><label class="field" for="sector">Institution type</label><select id="sector"></select></div>
+    </div>
+    <div class="row" style="margin-top:.75rem">
+      <button type="button" class="btn small" id="reset">Reset</button>
+      <a class="btn small" id="map-link" href={url('/map/')}>Show on map →</a>
+      <span class="small muted" id="count" aria-live="polite"></span>
+    </div>
+  </form>
+
+  <p class="loading" id="loading" style="margin-top:1rem"><span class="spinner"></span> Loading the index…</p>
+  <div id="results" class="grid cards" style="margin-top:1rem" aria-live="polite"></div>
+  <div class="row" style="justify-content:center;margin-top:1.2rem">
+    <button class="btn" id="more" type="button" hidden>Load more</button>
+  </div>
+
+  <p class="small faint" style="margin-top:1.5rem">
+    ✦ marks a one-liner generated from the abstract. Results are ranked by lexical match, then orals and
+    spotlights. Blank source fields stay blank.
+  </p>
+</Base>
+
+<script>
+  import '../../scripts/search';
+  const loading = document.getElementById('loading');
+  const obs = new MutationObserver(() => {
+    if (document.querySelector('#results .card-paper')) { loading?.remove(); obs.disconnect(); }
+  });
+  obs.observe(document.getElementById('results')!, { childList: true });
+  setTimeout(() => loading?.remove(), 8000);
+</script>

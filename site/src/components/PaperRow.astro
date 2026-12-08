@@ -1,0 +1,17 @@
+---
+import Badge from './Badge.astro';
+import { url } from '../lib/site';
+import { shortAuthors } from '../lib/format';
+interface Props { p: any; showTheme?: boolean; maxAuthors?: number; }
+const { p, showTheme = false, maxAuthors = 4 } = Astro.props;
+---
+<li>
+  <a class="paper-title" href={url(`/papers/${p.id}/`)}>{p.title}</a>
+  <div class="paper-meta">
+    <Badge value={p.type} /> <Badge kind="track" value={p.track} />
+    {p.city ? <span> · {p.city}{p.session ? ` · ${p.session}` : ''}</span> : null}
+    {showTheme && p.theme ? <span> · {p.theme}</span> : null}
+  </div>
+  {p.one_liner ? <div class="paper-line">{p.one_liner}</div> : null}
+  {p.authors?.length ? <div class="paper-meta">{shortAuthors(p.authors, maxAuthors)}</div> : null}
+</li>

@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { lookups, stats } from '../../lib/data';
+import { url, pct } from '../../lib/site';
+const themes = lookups.themes || [];
+---
+<Base title="Themes" description="The NeurIPS 2026 programme grouped into themes and topics.">
+  <h1>Themes</h1>
+  <p class="lede">
+    The programme, clustered by abstract similarity into {(stats.totals.themes || 0)} themes and
+    {(stats.totals.topics || 0)} topics. In this build labels and descriptions are keyword-based from
+    member titles; model-written labels and briefs are used where available. Paper counts are computed.
+  </p>
+  {themes.length ? (
+    <div class="grid cards" style="margin-top:1.2rem">
+      {themes.map((t: any) => (
+        <a class="theme-card" href={url(`/themes/${t.slug}/`)} style={`--tc:${t.color}`}>
+          <b>{t.label}</b>
+          <span>{t.description || 'No description generated yet.'}</span>
+          <span style="display:block;margin-top:.5rem">{t.count.toLocaleString()} papers · {pct(t.oral + t.spotlight, t.count)} oral or spotlight</span>
+          <span style="display:block;color:var(--faint);font-size:.78rem">{(t.topics || []).length} topics</span>
+        </a>
+      ))}
+    </div>
+  ) : (
+    <div class="notice warn" style="margin-top:1.2rem">Themes have not been generated yet. Run the enrichment pipeline and rebuild.</div>
+  )}
+</Base>

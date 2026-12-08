@@ -1,0 +1,82 @@
+---
+import Base from '../../layouts/Base.astro';
+import AIChip from '../../components/AIChip.astro';
+import PaperRow from '../../components/PaperRow.astro';
+import { lookups, themeById, topicById, papersForTheme, sortPapers, institutionByCanonical } from '../../lib/data';
+import { url, pct } from '../../lib/site';
+import { briefHtml } from '../../lib/brief';
+
+export function getStaticPaths() {
+  return (lookups.themes || []).map((t: any) => ({ params: { slug: t.slug }, props: { id: t.id } }));
+}
+const t = themeById.get(Astro.props.id);
+if (!t) throw new Error('unknown theme');
+const members = sortPapers(papersForTheme(t.id));
+const topics = (t.topics || []).map((id: string) => topicById.get(id)).filter(Boolean);
+---
+<Base title={t.label} description={t.description || `NeurIPS 2026 theme: ${t.label}`}>
+  <nav class="small muted" aria-label="Breadcrumb"><a href={url('/')}>Home</a> / <a href={url('/themes/')}>Themes</a> / <span>{t.label}</span></nav>
+  <h1 style="margin-top:.6rem">{t.label}</h1>
+  <p class="lede">{t.description}</p>
+  <div class="row">
+    <span class="chip" style={`border-color:${t.color};color:${t.color}`}>{t.count.toLocaleString()} papers</span>
+    <span class="chip">{t.oral} oral</span>
+    <span class="chip">{t.spotlight} spotlight</span>
+    <span class="chip">{pct(t.oral + t.spotlight, t.count)} selected</span>
+    {t.brief ? <AIChip href="#brief" text="Label, description and brief are AI-generated from abstracts" /> :
+      <span class="chip" title="Keyword label from member titles; no model brief in this build">Keyword label from titles</span>}
+  </div>
+
+  {t.brief ? (
+    <section class="panel panel-pad" style="margin-top:1.2rem" id="brief">
+      <div class="spread"><h2 style="margin:0">What this theme is about</h2><AIChip href="#brief" /></div>
+      <p class="brief" set:html={briefHtml(t.brief)} style="margin-top:.7rem"></p>
+      <p class="small faint">AI-generated from the abstracts of the cited papers. Reflects abstracts only; counts on this page are computed from metadata.</p>
+    </section>
+  ) : (
+    <div class="notice" style="margin-top:1.2rem">
+      No model-written brief in this build. The label and description are keyword-based from member titles.
+      {(t.top_terms || []).length ? <> Top terms: <b>{(t.top_terms || []).join(', ')}</b>.</> : null}
+      The paper list and counts below are computed from metadata.
+    </div>
+  )}
+
+  <div class="grid two" style="margin-top:1.4rem">
+    <section>
+      <h2 style="margin-top:0">{members.length.toLocaleString()} papers</h2>
+      <ul class="paper-list">
+        {members.map((p: any) => <PaperRow p={p} />)}
+      </ul>
+    </section>
+    <aside class="stack">
+      <div class="panel panel-pad">
+        <h2 style="margin-top:0">Topics</h2>
+        <ul class="paper-list">
+          {topics.map((x: any) => (
+            <li><a class="paper-title" href={url(`/topics/${x.slug}/`)}>{x.label}</a>
+              <div class="paper-meta">{x.count.toLocaleString()} papers · {pct(x.oral + x.spotlight, x.count)} oral or spotlight</div></li>
+          ))}
+        </ul>
+      </div>
+      <div class="panel panel-pad">
+        <h2 style="margin-top:0">Top institutions</h2>
+        <ul class="paper-list">
+          {t.top_institutions.map(([name, n]: [string, number]) => {
+            const inst = institutionByCanonical.get(name);
+            return (
+              <li>
+                {inst ? <a class="paper-title" href={url(`/institutions/${inst.slug}/`)}>{name}</a> : <span>{name}</span>}
+                <div class="paper-meta">{n} papers</div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div class="panel panel-pad small muted">
+        <b>Reading the numbers</b>
+        <p style="margin:.4rem 0 0">Counts include every programme entry with this theme. “Selected” means oral or spotlight.
+        Small groups are not meaningful; see the <a href={url('/stats/')}>selective-slot analysis</a> for caveats.</p>
+      </div>
+    </aside>
+  </div>
+</Base>

@@ -1,0 +1,17 @@
+---
+import Badge from './Badge.astro';
+import { url } from '../lib/site';
+import { institutionLine } from '../lib/format';
+interface Props { p: any; }
+const { p } = Astro.props;
+const first = p.institutions?.find((i: any) => i.canonical) || p.institutions?.[0];
+---
+<a class="card-paper" href={url(`/papers/${p.id}/`)}>
+  <span class="t">{p.title}</span>
+  {p.one_liner ? <span class="l">{p.one_liner}</span> : null}
+  <span class="f">
+    <Badge value={p.type} /> <Badge kind="track" value={p.track} />
+    {p.city ? <span>{p.city}</span> : null}
+    {first?.canonical ? <span>{institutionLine(first)}</span> : null}
+  </span>
+</a>

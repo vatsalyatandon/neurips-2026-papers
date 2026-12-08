@@ -1,0 +1,111 @@
+---
+import Base from '../layouts/Base.astro';
+import { url, pct } from '../lib/site';
+import { stats, lookups } from '../lib/data';
+const t = stats.totals;
+const themes = (lookups.themes || []).slice(0, 12);
+const selected = t.oral + t.spotlight;
+---
+<Base title="NeurIPS 2026 Explorer" description="Explore 9,142 NeurIPS 2026 papers: a map of the programme, plain-language summaries, a reading list and a poster-walk planner.">
+  <section class="hero">
+    <div class="kicker">NeurIPS 2026 · Sydney · Atlanta · Paris</div>
+    <h1>The shape of the conference, at a glance.</h1>
+    <p class="lede">
+      {t.papers.toLocaleString()} programme entries, {selected} orals and spotlights, and roughly
+      {t.themes || '—'} themes you can actually browse. Read any paper at three depths, build a reading
+      list, and plan a poster walk in a few minutes.
+    </p>
+    <div class="stat-row" style="margin-top:1.4rem">
+      <div class="stat"><b>{t.papers.toLocaleString()}</b><span>entries</span></div>
+      <div class="stat"><b>{t.core.toLocaleString()}</b><span>conference papers</span></div>
+      <div class="stat"><b>{t.oral + t.spotlight}</b><span>orals + spotlights</span></div>
+      <div class="stat"><b>{t.themes || '—'} / {t.topics || '—'}</b><span>themes / topics</span></div>
+    </div>
+    <div class="row" style="margin-top:1.2rem">
+      <a class="btn primary" href={url('/map/')}>Open the map</a>
+      <a class="btn" href={url('/triage/')}>Triage papers</a>
+      <a class="btn" href={url('/planner/')}>Plan a poster walk</a>
+    </div>
+  </section>
+
+  {themes.length ? (
+    <section style="margin-top:2rem">
+      <div class="spread">
+        <h2 style="margin:0">The programme in {t.themes} themes</h2>
+        <a class="small" href={url('/themes/')}>All themes →</a>
+      </div>
+      <div class="grid two" style="margin-top:.8rem">
+        <a href={url('/map/')} aria-label="Open the interactive map">
+          <img src={url('/data/hero.svg')} alt={`Scatter of ${t.papers} papers coloured by theme`} width="900" height="520" style="display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)" />
+        </a>
+        <div class="grid themes">
+          {themes.map((th: any) => (
+            <a class="theme-card" href={url(`/themes/${th.slug}/`)} style={`--tc:${th.color}`}>
+              <b>{th.label}</b>
+              <span>{th.count.toLocaleString()} papers · {pct(th.oral + th.spotlight, th.count)} oral or spotlight</span>
+            </a>
+          ))}
+        </div>
+      </div>
+      <p class="small faint" style="margin-top:.5rem">Theme labels are keyword-based from titles in this build (model labels where available). The map is interactive; this is a static preview.</p>
+    </section>
+  ) : (
+    <div class="notice warn" style="margin-top:1.5rem">Clustering has not been generated yet. Run the enrichment pipeline to see the map and themes.</div>
+  )}
+
+  <section style="margin-top:2.2rem">
+    <h2>Four ways in</h2>
+    <div class="grid cards">
+      <a class="card-paper" href={url('/map/')}>
+        <span class="t">Map</span>
+        <span class="l">9,142 points, coloured by theme, type, track, institution type or hub. Zoom into a topic, click through to the paper.</span>
+        <span class="f">Canvas · filters apply</span>
+      </a>
+      <a class="card-paper" href={url('/papers/')}>
+        <span class="t">Search</span>
+        <span class="l">Lexical search across titles, one-liners, tags, authors and institutions, with seven filters.</span>
+        <span class="f">No server</span>
+      </a>
+      <a class="card-paper" href={url('/triage/')}>
+        <span class="t">Triage</span>
+        <span class="l">One card at a time. Keep, skip, open. Swipe on touch, arrow keys on desktop. Exports to Markdown and CSV.</span>
+        <span class="f">Saved in this browser</span>
+      </a>
+      <a class="card-paper" href={url('/planner/')}>
+        <span class="t">Poster walk</span>
+        <span class="l">Turn saved papers into an itinerary by hub, session and time, in venue and your local time. Export .ics.</span>
+        <span class="f">Clash flags</span>
+      </a>
+    </div>
+  </section>
+
+  <section style="margin-top:2.2rem" class="grid two">
+    <div class="panel panel-pad">
+      <div class="spread"><h2 style="margin:0">Where the selective slots went</h2><a class="small" href={url('/stats/')}>Full analysis →</a></div>
+      <p class="small muted" style="margin-top:.5rem">Oral and spotlight rates by theme, topic and official area, with the underlying counts and small groups marked.</p>
+      {(stats.selective.by_theme || []).length ? (
+        <div class="table-wrap" style="margin-top:.6rem">
+          <table>
+            <thead><tr><th>Theme</th><th class="num">Papers</th><th class="num">Selected</th><th class="num">Rate</th></tr></thead>
+            <tbody>
+              {(stats.selective.by_theme || []).slice(0, 5).map((x: any) => (
+                <tr><td>{x.label}</td><td class="num">{x.count.toLocaleString()}</td><td class="num">{x.oral + x.spotlight}</td><td class="num">{pct(x.oral + x.spotlight, x.count)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p class="small muted" style="margin-top:.8rem">Theme-level rates appear after the clustering step.</p>
+      )}
+    </div>
+    <div class="panel panel-pad">
+      <h2>Read the fine print</h2>
+      <p class="small">This is a metadata explorer. Titles, authors, affiliations and abstracts come from the public
+      neurips.cc programme; no PDFs are stored. One-liners, summaries, tags, topic labels and briefs are
+      <b>AI-generated from the abstract</b> and labelled wherever they appear. They can be incomplete or wrong.</p>
+      <p class="small">Blank source fields stay blank. The “PDF” link is derived from the OpenReview id and has not
+      been verified. Institution names are normalised and may be imperfect.</p>
+      <a class="btn small" href={url('/about/')}>Provenance and limitations</a>
+    </div>
+  </section>
+</Base>
