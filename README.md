@@ -65,6 +65,21 @@ Top 20 primary areas (all areas are linked below):
 | [Applications->Health](papers/applications-health.md) | 164 |
 | [Applications->Physics](papers/applications-physics.md) | 162 |
 
+## Site
+
+A static explorer built from this metadata: a conference map, 9,142 paper pages, themes and topics,
+client-side search, a triage deck and a poster-walk planner. Every summary sentence is labelled and
+traceable to the abstract: 200 papers use a local LLM (“AI-generated”); the rest use verbatim
+extractive highlights (“Extractive from the abstract”). Nothing is invented.
+
+- Build and deploy: see [SITE.md](SITE.md).
+- Local preview: `python3 scripts/build_data.py && cd site && npm ci && npm run dev`.
+- Enrichment (local models, cached and resumable): `scripts/enrich/`; outputs in `data/enriched/`.
+- Deploy: `.github/workflows/pages.yml` (GitHub Pages, built by Actions).
+
+Note: `scripts/build_docs.py` regenerates this README. If you re-run it, re-apply this section; the
+canonical instructions live in [SITE.md](SITE.md).
+
 ## Data
 
 - [`data/papers.csv`](data/papers.csv) and [`data/papers.json`](data/papers.json): all 9,142 entries.

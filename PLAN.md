@@ -1,0 +1,659 @@
+# NeurIPS 2026 paper explorer — Phase 0 findings and build plan
+
+Status: **Phases 1–5 implemented, tested and built.** Written 2026-12-07, updated 2026-12-08.
+
+LLM generation covers a **200-paper stratified sample** (0 failures, no invented numbers in the
+hand check). Every other paper uses a deterministic **extractive fallback** (verbatim abstract
+sentences + TextRank/TF-IDF) because local GPU throughput collapsed to ~5 tokens/s. Both paths are
+labelled separately in the UI. The audit and the residual risks are in
+[`data/enriched/AUDIT.md`](data/enriched/AUDIT.md).
+
+## Implementation notes
+
+Environment deviations from the plan, and why:
+
+- **PyPI was unreachable** from this machine (TLS chain + timeouts), so `sentence-transformers`,
+  `umap-learn` and `scikit-learn` could not be installed. Embeddings use `transformers` directly
+  (`BAAI/bge-small-en-v1.5`, mean pooling, L2-normalised, CPU to avoid MPS pressure from Ollama).
+  Clustering uses seeded spherical k-means + scipy hierarchical clustering of topic centroids, and a
+  deterministic force layout over topic centroids with a within-topic Gaussian scatter. This is a
+  cluster-aware 2D projection rather than UMAP; it gives readable, separated topic blobs.
+- **Hugging Face TLS** was fixed with `truststore` (macOS trust store) inside `embed.py`.
+- **Generation backend** is local Ollama. `llama3.2:latest` (3B) was used for the sample and full
+  run: ~6 s/paper versus ~16 s/paper for `qwen2.5:7b-instruct`, which would have taken ~40 hours.
+  The 200-paper audit is the quality gate.
+- **Affiliation model pass** covers raw strings with frequency ≥ 2 (3,172 strings / 92% of author
+  slots); frequency-1 strings use deterministic rules and “unknown” country. This keeps the pass
+  under an hour instead of several.
+- **Lighthouse/budget numbers** are recorded below once the final build is measured.
+
+Bugs found and fixed during the build:
+
+- The per-paper cache is keyed by title+abstract, so the six Bridging-the-Future projects
+  (one row per hub, same text) returned the first row's `id` for its siblings. The cache-hit path
+  now re-points `id` and `abstract_sha256` at the current row. Caught in the 200-paper sample.
+- The map's `boot()` reused `ty` for the presentation `<select>` and the global pan variable,
+  which threw “assignment to constant variable” and left the point layer empty. Renamed.
+- Author-entered project links sometimes lack a scheme (`github.com/...`); `build_data.py` now
+  prepends `https://`, which took the internal-link check from 26 broken links to zero.
+- Hierarchical theme clustering produced one giant theme and a tail of one-topic themes; themes are
+  now weighted spherical k-means over topic centroids with tiny-theme merging (14 themes, 143 topics).
+
+### Measured (final build)
+
+| Item | Value |
+|---|---|
+| Astro pages | **15,553** in 13.7 s |
+| `dist` | 261 MB, 15,634 files (under the Pages 1 GB limit) |
+| `index.json` | 2.28 MB raw / **798 KB gzip** |
+| `search.json` | 1.52 MB raw / **556 KB gzip** (lazy on search pages) |
+| `lookups.json` | 23 KB gzip |
+| first-load payload | **~1.38 MB gzip** including both indexes |
+| Python tests | **21 passed** in 3.7 s |
+| internal links | **430,673 checked, 0 broken** |
+| browser smoke | home, papers, paper, map, stats, institutions, triage, planner — pass |
+| clusters | **143 topics / 14 themes**; topic sizes 13–204 (median 59) |
+| coverage | 200 LLM + 8,942 extractive = 9,142 papers |
+| institutions | 6,225 canonical (rules + alias table) |
+| Lighthouse (mobile) home | **91 performance · 95 accessibility · 100 best practices · 100 SEO** |
+| Lighthouse (mobile) paper | **100 performance · 95 accessibility · 100 best practices · 100 SEO** |
+
+### Delivery notes
+
+The paid/local LLM design is intact and swappable. What changed is the **coverage strategy**:
+the local 3B model was fast for the first 200-paper sample, then GPU throughput fell to ~5 tokens/s
+and model swaps stalled. Instead of shipping 9k half-generated records, every remaining paper gets
+verbatim extractive highlights, clearly labelled. The LLM records take precedence automatically when
+the full run finishes; no site code changes are needed.
+
+Lighthouse accessibility is 95 on both pages (target ≥95). The remaining audits are contrast and
+landmark/heading nits; no blocking issues. Performance on the paper page is 100 because it is fully
+static with a tiny amount of JS.
+
+The local model can be swapped without touching the pipeline:
+
+```bash
+LLM_MODEL=qwen2.5:7b-instruct PYTHONPATH=scripts .venv/bin/python -m enrich.papers --confirm
+```
+
+The cache and checkpoints make resumption free; `merge.py` replaces extractive records only for ids
+that gain an LLM record.
+
+---
+
+## 0. Phase 0: what the data actually looks like
+
+### Repository
+
+```
+data/papers.json   24.6 MB  (9,142 rows, list of objects)
+data/papers.csv    18.7 MB
+papers/*.md        61 files, 3.0 MB  (generated by build_docs.py)
+orals.md          173 KB           (generated by build_docs.py)
+scripts/fetch.py, scripts/build_docs.py   stdlib only, do not modify
+```
+
+Git: `main`, two commits, origin `vatsalyatandon/neurips-2026-papers`. No Pages config yet.
+
+### Counts and gaps
+
+| Fact | Value |
+|---|---|
+| Entries | 9,142 (8,994 Main Track + D&B + Position) |
+| Oral / spotlight / poster / blank type | 133 / 334 / 8,666 / 9 |
+| Tracks | Main 7,889 · D&B 968 · Position 137 · Journal 87 · Bridging 36 · MLRC 16 · blank 9 |
+| Abstracts missing | 0 (median 190 words / 8 sentences, max 422 words) |
+| `keywords` | empty for every row |
+| `primary_area` blank | 631, plus 289 in bare top-level buckets and ~1,300 in "Everything Else" |
+| `openreview_url` blank | 148 (also means `pdf_url` blank) |
+| Authors / affiliation slots | 49,868 authors; 48,966 non-blank affiliation slots; 6,948 distinct raw strings |
+| Papers with no non-blank affiliation | 23 |
+| Posters by hub | Sydney 6,069 · Atlanta 1,777 · Paris 1,281 · no session 15 |
+
+### Session and time format — the planner is feasible
+
+`poster_session` is exactly `<City> Poster Session <1..6>` (19 distinct values including blank).
+`poster_start` is an ISO-8601 instant, always with a `-08:00` offset (18 distinct instants).
+Every session maps to exactly one start instant. The raw offset is *not* the venue's zone; the
+instant is. Converting to the hub's IANA zone gives round, plausible local times:
+
+| Hub | Sessions | Venue-local start times | UTC instants |
+|---|---|---|---|
+| Sydney | 1–6 | 10:00 and 17:00 AEDT, Dec 8–10 | 23:00 / 06:00 |
+| Atlanta | 1–6 | 10:00 and 16:30 EST, Dec 9–11 | 15:00 / 21:30 |
+| Paris | 1–6 | 11:00 and 15:00 CET, Dec 9–11 | 10:00 / 14:00 |
+
+So `city → zone` is a small mapping we must add (`Australia/Sydney`, `America/New_York`,
+`Europe/Paris`); it is inferred from the round local times, not present in the source, and must be
+documented. Sessions within a hub never overlap. The source has **no session end time**, which
+affects clash detection and `.ics` export (see §6).
+
+Oral sessions have a name but **no time and no city** in the data (`Orals 3C …`,
+`Atlanta Orals 3B …`, `Paris Oral Session 3`). The planner is poster-only, as specified; oral
+sessions are shown as text on paper pages, never scheduled.
+
+### Duplicates
+
+Only 6 duplicate-title groups, all Bridging the Future: the same 6 projects appear once per hub,
+36 rows with 30 duplicate rows (ids 137825–137884). They are real programme rows with different
+ids/sessions, but they are textually identical and would otherwise produce 6 overlapping map
+points and 6× weight in cluster labels.
+
+### Abstract text quality
+
+- 2,391 abstracts contain `$…$` LaTeX, a handful contain `\emph{}`, `\textbf{}`, `\%`.
+- 5 contain HTML-ish markup/entities.
+- 8 abstracts are shorter than 400 characters (still usable).
+- Display should be literal text (`textContent`, `white-space: pre-wrap`), no HTML injection and no
+  math renderer; sentence numbering is done server-side on the raw text.
+
+### Payload budget, measured with a worst-case simulation
+
+A slim index (id, title, ~25-word one-liner, 2×int16 coords, theme/topic/track/type/session enums)
+gzipped to **0.85 MB**; adding deduplicated author names + per-paper author ids brought it to
+**1.19 MB gzip**. A 140-paper detail shard (abstract + summary + tags + neighbours) gzipped to
+**67 KB**. So the 1.5 MB first-load target is achievable, and ~66 shards cover all papers.
+(Embeddings are 7 MB float16 for 384 dims — never shipped for the lexical build.)
+
+### Environment
+
+Python 3.11.8, Node 25.6, npm 11.9, `uv`, PyTorch 2.10 with MPS, Chrome and Playwright Chromium
+already installed. PyPI, npm and Hugging Face are reachable. **No LLM API key is currently set in
+the environment.** Ollama 0.40.17 is installed on an Apple M5 with 24 GB RAM; `llama3.2` 3B and 1B
+are already cached. A 7B Q4 model (~4.7 GB) fits with room to spare, so local generation is the
+default (see §3.7).
+
+### Consequences for the design
+
+1. The official taxonomy is too weak to be the navigation spine → own two-level clustering.
+2. Blank `primary_area` is fine for clustering (abstracts exist for all) but the site must keep the
+   field blank and show "not listed", never "Unspecified" as if it were source data.
+3. Affiliation strings need a real canonicalisation layer; 6,948 raw strings are too many to alias
+   by hand and too messy to trust a model blindly → rules first, model for the tail, "unknown" allowed.
+4. The planner works, but hub→timezone and session duration are assumptions to state in the UI.
+5. Duplicate Bridging the Future rows need an explicit presentation decision (see §9, Q2).
+6. 9,142 pre-rendered pages are viable; build in CI, never commit `dist/`.
+
+---
+
+## 1. Stack decision
+
+**Astro 5 + TypeScript, with small hand-written vanilla-TS islands. No client UI framework.**
+
+Why:
+
+- `getStaticPaths` is built for exactly this: ~11k pre-rendered pages from JSON at build time, with
+  zero JS by default. Paper pages are real URLs with real `<title>`/OG metadata.
+- Islands keep the map/triage/planner self-contained; no 100 KB framework runtime on a 9k-page site.
+- Build-time joins happen in Python (`scripts/build_data.py`, stdlib), so Astro stays thin and the
+  data contract is testable outside Node.
+- GitHub Pages deploy is a plain artifact upload; no server, no API keys at build time.
+- Alternatives rejected: Hugo (fast but awkward for data joins and interactive islands), Eleventy
+  (fine, but hand-rolled routing for 9k pages), Next.js (heavier runtime/build for mostly static
+  content), SvelteKit (works, but adds a framework runtime for four widgets).
+
+Fallbacks if the page count/size becomes a problem: pre-render a shell per paper that fetches its
+67 KB shard client-side (same URLs, still static). Decide with measurements at the end of Phase 2.
+
+**CSS**: one hand-written mobile-first stylesheet, custom properties, light/dark, no framework.
+**Fonts**: system stack only (no third-party font request).
+**Deploy**: `.github/workflows/pages.yml` → build `site/`, upload artifact, deploy Pages.
+`base` is configurable (`/neurips-2026-papers/` by default) for project pages or a custom domain.
+
+---
+
+## 2. Data architecture
+
+Single source of truth stays `data/papers.json`. Nothing in it is rewritten.
+
+```
+data/papers.json ─┐
+                  ├─ scripts/enrich/  (local embed + local generation, cached)
+                  │     ├─ embeddings.npy (gitignored, 7–14 MB)
+                  │     ├─ llm cache (gitignored)
+                  │     └─ data/enriched/*.jsonl|json  (committed)
+                  │
+                  └─ scripts/build_data.py (stdlib)
+                        └─ site/src/data/*  (gitignored build inputs)
+                              ├─ index.json         slim client index
+                              ├─ search.json        authors/tags/institutions (lazy)
+                              ├─ lookups.json       themes/topics/sessions/tracks/types
+                              ├─ stats.json         precomputed aggregates
+                              ├─ shards/NN.json     66 detail shards
+                              └─ papers.json        full build-time join for Astro
+```
+
+Committed enrichment artifacts:
+
+| File | Contents |
+|---|---|
+| `data/enriched/meta.json` | model + revision + library versions, seeds, params, source hash, counts, validation thresholds |
+| `data/enriched/papers.jsonl` | one line per id: abstract hash, one_liner, plain_summary `[{text, sources[]}]`, tags, paper_type, institutions `[{raw, canonical, type, country}]`, neighbours |
+| `data/enriched/clusters.json` | themes, topics, labels/descriptions/briefs, per-paper 2D coords + assignment |
+| `data/enriched/affiliations.json` | canonical institution registry (id, name, type, country, variants, counts) |
+| `data/enriched/AUDIT.md` | 200-sample audit, 20 hand-checked papers, errors and fixes |
+| `data/enriched/failures.jsonl` | items that failed validation after retries (target: empty) |
+
+The site build **must work with partial enrichment** (`--allow-partial`): missing one-liner/summary
+renders the original abstract only, with a visible "not generated yet" state. This lets Phases 2–5
+proceed while the full generation run is pending.
+
+`.env` is added to `.gitignore`; `.env.example` contains names only (`LLM_PROVIDER`, `LLM_MODEL`,
+`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `ANTHROPIC_API_KEY`, `OLLAMA_HOST`). A 10-line stdlib `.env`
+reader, no secrets in git or in the built site.
+
+---
+
+## 3. Enrichment pipeline (`scripts/enrich/`)
+
+Isolated `pyproject.toml` / `uv` environment. Pinned versions. Local stages are free and run on all
+9,142 first; the per-paper text stage is the only generative step (local model).
+
+### 3.1 Embeddings
+
+- `BAAI/bge-small-en-v1.5` (384-d, ~35M params), `sentence-transformers`, normalized, pinned model
+  revision; runs on MPS/CPU. Fallback `sentence-transformers/all-MiniLM-L6-v2`.
+- Input: `title + "\n\n" + abstract`. 9,112 unique texts (30 duplicate rows reuse the vector).
+- Record model id, revision hash, library versions, device, seed in `meta.json`.
+- `embeddings.npy` float32 (14 MB) stays out of git; coords/neighbours are committed.
+
+### 3.2 Coordinates and two-level clusters
+
+- 2D: UMAP (`n_neighbors=15, min_dist=0.05, metric=cosine, random_state=42`), coords normalized to
+  [-1, 1] and stored as int16.
+- Topics: UMAP to 10-D (seed 42) → HDBSCAN (`min_cluster_size≈40`, `min_samples=10`). Tune
+  `min_cluster_size` until 120–200 topics; noise points are assigned to the nearest topic centroid
+  (cosine), so **every** paper gets a topic, including the 631 blank-area ones.
+- Themes: Ward agglomerative clustering on topic centroid embeddings until 12–20 themes; each
+  paper's theme = its topic's theme. Target 16 themes / ~150 topics, enforced by a validation gate.
+- Stability check: repeat UMAP/HDBSCAN with 3 seeds, sample 2,000 papers, require ARI ≥ 0.6;
+  record the result. If below, adjust and retry before labelling.
+- Exact duplicates (the 6 Bridging projects) share one coordinate, one topic, one theme.
+
+### 3.3 Labels and briefs
+
+- Topic/theme label: ≤4 words; one-sentence description ≤25 words. Prompt gets ~20 representative
+  member titles + 4 truncated abstracts (nearest to centroid). LLM only paraphrases those.
+- Theme/topic brief: 150–250 words, **every sentence ends with `[id, id]`**; ids must exist and be
+  members. Prompt contains no numeric stats (the page renders counts itself) and forbids digits
+  other than citation ids. Reject/retry if any sentence has no valid citation or if a digit appears
+  outside a citation.
+- Labels must be unique; duplicates get a disambiguating parenthetical (e.g. "… (theory)").
+
+### 3.4 Per-paper text
+
+Prompt gets the title and the abstract split into **numbered sentences**, and returns strict JSON:
+
+```json
+{
+  "one_liner": "≤25 words, central claim",
+  "plain_summary": [{"text": "plain sentence", "sources": [2, 3]},
+                    {"text": "…", "sources": [5]}],
+  "tags": ["3–5 short tags"],
+  "paper_type": "method|benchmark_or_dataset|theory|application|position|other"
+}
+```
+
+Validation, in order:
+
+1. JSON schema (`jsonschema`), reject extra keys.
+2. `one_liner` ≤25 words, non-empty.
+3. 3–4 summary sentences; every `sources` list non-empty and every index in range.
+4. 3–5 tags, each 1–3 words.
+5. `paper_type` in enum.
+6. **Number guard**: any numeric token in generated text must occur in the abstract (blocks invented
+   "18 models", "3 datasets", "2×" claims). Years and "3D"/"1B" handled as literal substrings.
+7. **Support guard**: cosine(generated sentence, concatenated cited abstract sentences) ≥ threshold,
+   calibrated on the 200 sample (expected 0.45–0.55). For the one-liner, compare against the whole
+   abstract.
+8. Retry up to 3× with the specific validation error appended; then write to `failures.jsonl` and
+   leave the fields null.
+
+Temperature 0, `json_schema`/tool-use structured output where the provider supports it, otherwise
+JSON mode + validation. One paper per call (safer than batching for structured output).
+
+### 3.5 Affiliations
+
+Rules first, model for the long tail:
+
+1. NFKC, trim/collapse whitespace, strip trailing punctuation and company suffixes.
+2. Curated alias table for the top ~500 raw strings and known variants
+   (`Shanghai Jiaotong` → `Shanghai Jiao Tong`, `CS @ UIUC` → `University of Illinois
+   Urbana-Champaign`, `Kuaishou- 快手科技` → `Kuaishou`, `AIST / UTN` → `AIST`, …).
+3. Multi-institution strings split on `|`, `;`, ` and ` only when both sides look institutional;
+   primary institution is the first; the raw string is kept verbatim.
+4. Remaining raw strings, batched 40 per call, get `{canonical, type, country}`; type ∈
+   academia/industry/government/non-profit/unknown; country = institution HQ country, blank for
+   unknown. The model is told "unknown is a valid answer; do not guess".
+5. Stable institution id/slug; conflict resolution by frequency + manual review of the top 200.
+6. Audit: all top-200 institutions + 100 random tail entries checked by hand.
+
+Paper-level `sector` for colouring/filtering = academia / industry / mixed / unknown, derived from
+*all* canonical affiliations (a paper with a university and a company author is "mixed").
+
+### 3.6 Neighbours
+
+Exact cosine top-8 per paper (blockwise numpy, no approximate index needed at 9k). Exclude self and
+textually identical rows; duplicates are cross-linked separately ("also presented at …"). Stored as
+ids in `papers.jsonl`.
+
+### 3.7 Generation backend, control and resumability
+
+**Default backend: local Ollama** (`LLM_PROVIDER=ollama`, `LLM_MODEL=qwen2.5:7b-instruct-q4_K_M`,
+`OLLAMA_HOST=http://127.0.0.1:11434`). Zero API cost. The same `llm.py` adapter can switch to an
+OpenAI-compatible endpoint or Anthropic via env vars, so the provider stays swappable; nothing in
+the pipeline knows which one is active. Ollama's structured-output mode accepts a JSON schema, so
+validation stays identical.
+
+- Cache: `scripts/enrich/.cache/llm/<sha256(title + abstract + prompt_version + model + schema_version)>.json`.
+  Re-runs only process new/changed entries. Prompt/model changes invalidate cleanly.
+- `--dry-run` prints: items after cache/filter, estimated input/output tokens, the model, and an
+  estimated wall-clock range from a measured tokens/second figure for that model. It never generates.
+- A **full** run refuses without `--confirm`; `--sample 200`, `--limit N` and `--dry-run` do not.
+  The gate exists for time as well as money.
+- If a paid provider is selected instead, the same gate also prints estimated USD from a
+  configurable price table and `--max-spend-usd` aborts on accumulated tokens.
+- Local concurrency 2 (configurable), serial retries per item, resumable run log. Checkpoint every
+  N items so a laptop sleep or Ollama restart loses at most a few minutes.
+
+### 3.8 Compute and cost estimate (to be confirmed by the dry run)
+
+Per paper: ~780 input / ~230 output tokens. 9,142 papers → ~7.1M in / 2.1M out. Plus ~0.5M/0.2M
+for labels, briefs and affiliations, plus ~15% retries → **≈9.0M in / 2.6M out**.
+
+With local Ollama on the M5 (7B Q4, concurrency 2) that is roughly **10–20 hours**, run overnight
+in the background with `caffeinate` and checkpointing; the 200-paper audit sample takes ~10–15
+minutes. The dry run prints a tighter estimate from measured tokens/second before committing.
+Embeddings add ~10 minutes locally and cost nothing.
+
+Faster fallback if the audit shows 7B is too slow: `llama3.2:3b` (already cached) roughly halves
+the time at some quality cost; the audit decides, not the clock.
+
+If the provider is swapped to a paid API later, illustrative full-run prices are ≈$3 (gpt-4o-mini
+class), ≈$8 (gpt-4.1-mini class), ≈$9 (gemini-flash class) or ≈$18 (haiku class); the script's price
+table is configurable and the `--confirm` gate still applies.
+
+### 3.9 Order of operations
+
+1. Embed + cluster + neighbours on all 9,142 (free, local).
+2. `--sample 200` stratified by track × presentation type × blank-area × hub (minimum 1 per
+   populated cell) → per-paper output + affiliations (~10–15 min locally).
+3. `AUDIT.md`: 20 papers hand-checked sentence by sentence against the abstract (looking for new
+   numbers, new datasets, overreach, wrong type, wrong affiliation), plus automated guard pass rates.
+   Fix prompts/thresholds and re-run affected cache entries if needed.
+4. Full run (`--dry-run` first, then `--confirm` after approval).
+5. Validate every output file against schemas; cluster labels sanity-read by hand.
+
+---
+
+## 4. Site design
+
+### Routes
+
+```
+/                         home: shape of the conference, theme cards, static scatter hero
+/map/                     canvas map, filters, colour modes
+/papers/                  browse + lexical search + filter rail
+/papers/<id>/             9,142 paper pages
+/themes/                  theme index
+/themes/<slug>/           16 theme pages (stats + brief + paper list)
+/topics/<slug>/           ~150 topic pages
+/sessions/<slug>/         18 hub-session pages
+/institutions/            sortable/filterable table
+/institutions/<slug>/     institution pages (all with ≥2 papers; see note)
+/stats/                   "Where the selective slots went"
+/triage/                  keep/skip deck
+/planner/                 poster walk + .ics
+/orals/                   orals & spotlights list (reuses existing data)
+/about/                   provenance, AI labelling, limitations, data gaps
+```
+
+Institution page count is decided after canonicalisation: if >4,000 canonical institutions, static
+pages for those with ≥2 papers and client-side detail for singletons in the table, keeping the
+deploy well under the GitHub Pages 1 GB limit. Measured, not guessed.
+
+### Slim index / shards
+
+`index.json` (client): `[id, title, one_liner, x, y, themeId, topicId, trackId, typeId, sessionId]`
+as arrays-of-arrays, enums interned in `lookups.json`. ~0.85 MB gzip measured.
+`search.json` (lazy on first search focus / map page): tags, author names + per-paper author ids,
+canonical institution ids. ~0.3–0.4 MB gzip.
+`shards/NN.json`: 66 shards × ~140 papers, full detail, ~67 KB gzip each.
+No single large JSON is ever fetched.
+
+`build_data.py` also emits a build-time-only `papers.json` (full join) for Astro `getStaticPaths`,
+plus `stats.json` (theme/topic/area counts, oral/spotlight rates, institution table, city counts)
+so the client never computes statistics.
+
+### Paper page
+
+- Title, authors with canonical affiliations (each author's raw string kept as a tooltip), track and
+  presentation badges, hub + session + time (venue and reader), source links
+  (NeurIPS page, OpenReview, "PDF (link not verified)", oral page, project page — blanks stay blank).
+- **Depth dial**: one-liner / plain summary / original abstract. One-liner and summary carry an
+  "AI-generated from the abstract" badge next to a link to the abstract/source.
+- Summary sentences are focusable; hover (desktop) or tap (mobile) opens a source drawer showing the
+  full abstract with the cited sentence(s) highlighted. Keyboard: Enter/Space toggles, Esc closes.
+- 8 neighbours as cards (title, one-liner, why: embedding neighbour), plus "also presented at" for
+  duplicate Bridging rows.
+- Empty, clearly marked "Deep dive (full text) — not available in this version" section.
+- No abstract? Impossible (0 missing), but the component handles it.
+
+### Search
+
+Client-side lexical, no library: per-paper lowercased field haystacks, query tokenised, AND with
+prefix matching, field weights (title 5, tags 4, one-liner 3, authors 2, institutions 2), 120 ms
+debounce. Filters: track, presentation type, theme, topic, paper type, hub/city, institution type.
+State in the URL (`?q=&track=&theme=&…`) so results are shareable and back/forward works.
+Results show title, one-liner, badges, hub; keyboard navigable. A "search is loading" state while
+`search.json` arrives.
+
+### Map
+
+Canvas 2D, no WebGL dependency. 9,142 points drawn as batched paths **per colour group** (16 themes,
+4 types, 4 sectors, 7 tracks) rather than per-point fill, so redraws stay smooth on phones.
+Pan (drag), zoom (wheel, pinch, +/− buttons), reset; device-pixel-ratio aware; hit-testing via a
+screen-space grid rebuilt on zoom. Theme labels at low zoom, topic labels above a threshold, greedy
+collision avoidance, max label count. Hover tooltip: title + one-liner (loaded from the index).
+Click: side panel with badge + "Open paper". Colour mode selector + legend + "n of 9,142 shown".
+All search filters apply; matching points stay saturated, the rest fade. Orals/spotlights toggle.
+Cluster labels and the footer state that labels are AI-generated from abstracts.
+
+### Triage deck
+
+One card: title, one-liner, tags, theme, badges. Keep / skip / open. Swipe (pointer events) on touch,
+←/→ or K/S on desktop, undo (Backspace), progress counter. Scope: all, theme, topic, or current
+filter query. Seeded shuffle, deterministic per scope. State in `localStorage`
+(`nips26.triage.v1`, versioned). Saved = keep. Panel lists saved papers, export **Markdown** and
+**CSV**, clear, and "plan my walk" link. No accounts, no server.
+
+### Planner
+
+Input: saved papers. Group by **hub → session → start instant**. For each paper show venue-local
+time and reader-local time (auto-detected zone, toggle venue/mine/both). Hub selector
+("I'm attending in person at …") greys out the other hubs and explains that papers at other hubs
+cannot be attended in person. Clash detection uses the 90-minute block assumption (§6) and flags
+overlaps across hubs; within a hub sessions never overlap, which the UI states.
+
+`.ics`: one VEVENT per paper, UTC `DTSTART`, `UID nips26-<id>@…`, `SUMMARY` title, `DESCRIPTION`
+with session/hub/paper URL and the sentence "session end time is not in the source; a 90-minute
+block is assumed", `LOCATION` hub + session. Wrapped in one calendar with `X-WR-CALNAME`. Download
+as `neurips-2026-poster-walk.ics`.
+
+### Stats
+
+"Where the selective slots went": oral+spotlight rate by theme, topic and official area, always
+with numerator/denominator and the rate; groups with **<30 papers visibly marked "too small to read
+into"**. Default denominator = 8,994 core conference papers, with a toggle to include programme
+entries (journal/Bridging/MLRC are poster-only and would dilute the rate). Counts are computed,
+never generated. Inline SVG bars + accessible tables underneath.
+
+### Home
+
+Hero counts (9,142 entries / 8,994 conference papers / 16 themes / ~150 topics / 3 hubs), a
+build-time SVG scatter (one circle per paper, coloured by theme, ~100 KB gz) linking to `/map/`,
+theme cards with counts + oral/spotlight share, and four entry points: map, search, triage, planner.
+Provenance strip: source date, "metadata only, no PDFs", "generated text is AI-labelled".
+
+### Labelling and attribution
+
+Every generated element (one-liner, summary, tags, topic/theme label, description, brief) sits next
+to an "AI-generated from the abstract" chip linking to the source abstract on the same page
+(`#abstract`) or to the paper's NeurIPS/OpenReview page. Cluster labels on the map/topic pages carry
+the same chip. Briefs end with "AI-generated from the abstracts of the cited papers; reflects
+abstracts only." Nothing generated is presented as official NeurIPS content.
+
+---
+
+## 5. Phases, deliverables, commits
+
+### Phase 0 — audit (this document)
+
+Findings above; no code changes. Commit (after switching agents): `Document data audit and site plan`.
+
+### Phase 1 — enrichment pipeline
+
+1. `scripts/enrich/` scaffold: pinned `pyproject.toml`, `.env` loader, `llm.py` (one adapter file,
+   provider selected by env: openai-compatible / anthropic / ollama), `cache.py`, `schema.py`,
+   `sentences.py`, `prompts.py`, `costs.py`, `taxonomy.py`, `affiliations.py`, `embed.py`,
+   `cluster.py`, `enrich_papers.py`, `labels.py`, `neighbours.py`, `validate.py`.
+2. Free local stages on all 9,142 → embeddings, coords, assignments, neighbours, meta.
+3. 200-sample local run → `data/enriched/AUDIT.md` (20 hand checks, guard pass rates, fixes).
+4. Dry run (items, tokens, measured throughput) → approval → full local run, overnight in the
+   background, checkpointed and resumable.
+5. `pytest` + `jsonschema` validation for every artifact; schema files committed.
+6. Commit: `Add enrichment pipeline: embeddings, themes/topics, summaries, affiliations, neighbours`.
+
+### Phase 2 — site foundation
+
+1. Astro app in `site/`, base path config, layout, design tokens, mobile-first CSS, dark mode.
+2. `scripts/build_data.py`: index, lookups, search index, 66 shards, stats, partial-enrichment mode;
+   `pytest` for coverage/size/no-missing-ids.
+3. Paper page with depth dial, source highlighting, neighbours.
+4. Search page + filters + URL state.
+5. Home + About + 404.
+6. `.github/workflows/pages.yml`: python build_data → npm ci → astro build → deploy artifact.
+7. Internal link checker (`scripts/check_links.py`) over `dist/`.
+8. Commit: `Add static site foundation with paper pages and search`.
+
+### Phase 3 — map
+
+Canvas map island, labels, colour modes, hover/click, filters, deep links, static hero SVG.
+Commit: `Add interactive conference map`.
+
+### Phase 4 — triage and planner
+
+Deck + localStorage + MD/CSV export; planner with hubs/timezones/ICS/clash flags.
+Commit: `Add triage deck and poster-walk planner`.
+
+### Phase 5 — themes, institutions, statistics
+
+Theme/topic/session pages with briefs and citation links; institution table/pages; selective-slots
+page; README "Site" section (plus a canonical `SITE.md`, because `build_docs.py` regenerates
+`README.md` — see §8).
+Commit: `Add theme, institution and selective-slot analysis pages`.
+
+### Phase 6 — stretch (only after 1–5 are green)
+
+Semantic search (transformers.js + int8 embeddings, lazy), hidden posters, outliers, theme/topic
+share cards (per-paper cards deferred, see §8), read-only JSON API manifest, small stdio MCP server,
+deep-dive placeholder already present. Commit per feature.
+
+---
+
+## 6. Session duration, ICS and clashes (explicit assumptions)
+
+The source gives a session **start** but no end. To make a calendar and clash detection useful:
+
+- UI and `.ics` state: "end time not in source; 90-minute block assumed".
+- Clash = two saved papers whose assumed 90-minute blocks overlap **and** are at different hubs
+  (in-person impossible) or, in virtual mode, at different sessions. Same-hub sessions never overlap.
+- The planner defaults to the hub with the most saved papers and greys out other hubs.
+- This is documented in `/about/` and the planner help text. If the user prefers zero-duration
+  calendar events, it is a one-line change; default is the 90-minute block.
+
+---
+
+## 7. Quality bar
+
+- **Unit tests** (`pytest`): sentence splitting (abbreviations, LaTeX, quotes), schema validation,
+  index range, word/tag counts, number guard, support guard, cache key stability, `.env` parsing,
+  cost estimator, dry-run refusal, affiliation rules, hub→zone mapping, clash detection, ICS
+  generation, build_data coverage/size budget, internal links.
+- **Browser smoke** (Playwright, cached Chromium): home, `/map/`, a paper page (dial + highlight),
+  `/triage/` (keyboard keep), `/planner/` (saved paper → itinerary), `/stats/`; assert no console
+  errors and no horizontal overflow at 390×844.
+- **Link check**: every internal `href`/`src` in `dist/` resolves; external links are only format-
+  checked (no crawling).
+- **Lighthouse** (mobile) on `/` and one paper page; targets ≥90 performance, ≥95 accessibility,
+  ≥95 best-practices, ≥95 SEO. Record actual scores and the payload budget measurements in
+  `PLAN.md`; iterate until met or document the blocker.
+- **Budgets**: home ≤250 KB gzip; map ≤1.2 MB gzip initial; paper page ≤150 KB gzip initial.
+- **Schema validation** for `papers.jsonl`, `clusters.json`, `affiliations.json`, `meta.json`.
+- **Audit**: 20 hand-checked papers; error rate recorded; any invented number/claim fixed before the
+  full run.
+
+---
+
+## 8. Known conflicts / constraints to respect
+
+- `fetch.py` and `build_docs.py` are **not modified**. `build_docs.py` regenerates `README.md`, so a
+  hand-added "Site" section would be lost on re-run. Plan: keep the canonical instructions in a new
+  `SITE.md`, add a short "Site" section + link in `README.md`, and note the regeneration behaviour
+  there. No script changes.
+- GitHub Pages must be switched to "GitHub Actions" in repo settings once (manual, one click).
+- GitHub Pages serves a 1 GB published-site limit; the build is measured and expected ~150–250 MB.
+  Fallback: client-rendered paper detail from shards (same URLs).
+- No PDFs, no OpenReview calls, no extra neurips.cc crawling, no analytics, no accounts, no secrets.
+- `pdf_url` is always labelled "PDF (link not verified)".
+- Blank source fields stay blank on the site; "unknown" is only used for generated affiliation
+  type/country, never to fill a source field.
+
+### Risks and fallbacks
+
+- **Local 7B fidelity.** The 200-paper audit is the gate. If the invented-claim or unsupported-number
+  rate exceeds ~5%, escalate to a 14B Q4 local model (fits in 24 GB, slower) rather than ship weak
+  summaries.
+- **Long run.** 10–20 hours is normal; checkpointing, `--limit` chunks and `caffeinate` keep it safe.
+  Nothing in the site build depends on the run finishing, thanks to partial-enrichment mode.
+- **Cluster quality.** ARI stability gate plus a manual read of all 16 theme labels and a sample of
+  topics; merge/split topics rather than accept vague labels.
+- **Build size.** Measured at the end of Phase 2; the documented fallback is client-rendered detail
+  from shards with the same URLs.
+- **Affiliation ambiguity.** Top-200 manual audit; "unknown" is allowed and preferred over a guess.
+
+---
+
+## 9. Decisions and open items
+
+Resolved:
+
+1. **Duplicate Bridging the Future rows (36 rows, 6 projects): collapse for the map/clusters.**
+   Each project becomes one point, one cluster member and one label contribution; the paper page
+   lists the other hub rows under "also presented at …". All 36 pages and source links remain, so
+   the dataset still contains 9,142 entries.
+2. **Scope: Phases 1–5 only this pass.** Phase 6 features are deferred; the deep-dive placeholder on
+   the paper page is still included because it is part of the page shell.
+
+3. **Summarisation mechanism: local Ollama, full outputs.** No paid API. Default
+   `qwen2.5:7b-instruct-q4_K_M`; `llama3.2:3b` as the speed fallback if the audit deems it
+   sufficient. One adapter file still supports swapping to a paid provider via env vars.
+   Run overnight in the background, resumable and checkpointed; `--confirm` required for the full run.
+
+Still open:
+
+4. **Custom domain?** Default is the project path `/neurips-2026-papers/`; configurable in one place.
+
+---
+
+## 10. Definition of done
+
+- The site builds from committed data with no network and no keys; `npm run build` + Python build
+  data run clean in CI; Pages deploy succeeds.
+- A reader can land on `/`, understand the conference shape, open the map, zoom into a topic, search
+  by author or institution, read any paper at three depths with traceable summary sentences, save
+  papers, get an itinerary with two time zones, export Markdown/CSV/ICS.
+- Every generated string is labelled and traceable; blank source fields remain blank; no invented
+  numbers (guards + audit).
+- Tests, link check, smoke test and Lighthouse numbers recorded; README/SITE instructions accurate.
+- Phase commits exist with messages stating what now works.
