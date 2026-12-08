@@ -1,0 +1,11 @@
+# Enrichment-only dependencies. The rest of the repository stays stdlib-only.
+#
+# On this machine torch/transformers/numpy/scipy are already present in the base
+# interpreter and the venv is created with --system-site-packages, so only the two
+# pure-python packages below need installing. On a fresh machine also install:
+#   torch, transformers, numpy, scipy
+#
+#   uv venv --python 3.11 --system-site-packages scripts/enrich/.venv
+#   uv pip install --python scripts/enrich/.venv/bin/python -r scripts/enrich/requirements.txt
+jsonschema>=4.23,<5
+pytest>=8,<10

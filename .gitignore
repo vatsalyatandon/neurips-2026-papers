@@ -1,3 +1,14 @@
 scripts/.cache/
+scripts/enrich/.venv/
+scripts/enrich/.cache/
 __pycache__/
 *.pyc
+.env
+.pytest_cache/
+site/node_modules/
+site/dist/
+site/.astro/
+site/src/data/
+site/public/data/
+data/enriched/*.npy
+data/enriched/sample/

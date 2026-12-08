@@ -1,0 +1,48 @@
+{
+  "embedding": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+    "library": "transformers 4.57.6",
+    "torch": "2.10.0",
+    "device": "cpu",
+    "dim": 384,
+    "pooling": "mean, L2 normalised",
+    "unique_texts": 9112,
+    "papers": 9142,
+    "sentences": 73628
+  },
+  "clustering": {
+    "topics": 143,
+    "themes": 14,
+    "seed": 42,
+    "topic_min_size": 12,
+    "topic_sizes": {
+      "min": 13,
+      "median": 59,
+      "max": 204
+    },
+    "method": "spherical k-means + centroid force layout"
+  },
+  "runs": [
+    {
+      "kind": "sample",
+      "model": "llama3.2:latest",
+      "provider": "ollama",
+      "selected": 200,
+      "cached": 75,
+      "generated": 200,
+      "failed": 0,
+      "output": "/Users/vatsalyatandon/Library/CloudStorage/OneDrive-BessemerVenturePartners/Desktop/opencode2/neurips/data/enriched/sample/papers.jsonl",
+      "seconds": 499.2
+    }
+  ],
+  "affiliations": {
+    "distinct_raw": 6899,
+    "canonical": 6225,
+    "from_alias": 342,
+    "from_llm": 0,
+    "provider": "ollama",
+    "model": "llama3.2:latest",
+    "seconds": 0.3
+  }
+}
