@@ -169,7 +169,9 @@ def main() -> None:
 
     cache = Cache("affil")
     started = time.time()
+    rules_n = 0
     if a.rules_only:
+        rules_n = len(pending)
         for raw, _ in pending:
             resolved[raw] = fallback(raw)
         pending = []
@@ -263,7 +265,8 @@ def main() -> None:
     meta = json.loads(config.META_JSON.read_text()) if config.META_JSON.exists() else {}
     meta["affiliations"] = {
         "distinct_raw": len(freq), "canonical": len(institutions),
-        "from_alias": alias_n, "from_llm": len(pending),
+        "from_alias": alias_n, "from_llm": len(pending), "rules_fallback": rules_n,
+        "method": "rules-only" if a.rules_only else "alias+model",
         "provider": config.provider(), "model": config.model(),
         "seconds": round(time.time() - started, 1),
     }

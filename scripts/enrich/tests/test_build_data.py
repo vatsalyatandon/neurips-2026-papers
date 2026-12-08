@@ -33,8 +33,8 @@ def test_build_outputs():
 
 def test_budgets():
     run_build()
-    # Regression bounds: index + lookups are the first paint; search is lazy on the map.
-    # Measured combined gzip is ~1.45 MB with full extractive coverage.
+    # Regression bounds: index + lookups drive the map; the papers/triage pages also
+    # load search. Measured combined gzip is ~1.38 MB with full extractive coverage.
     for name, limit in [("index.json", 950_000), ("search.json", 650_000)]:
         raw = (SITE / f"public/data/{name}").read_bytes()
         gz = len(gzip.compress(raw, 9))

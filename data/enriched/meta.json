@@ -43,6 +43,8 @@
     "from_llm": 0,
     "provider": "ollama",
     "model": "llama3.2:latest",
-    "seconds": 0.3
+    "seconds": 0.3,
+    "method": "rules-only",
+    "rules_fallback": 6557
   }
 }
